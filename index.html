@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Engo</title>
+<meta name="theme-color" content="#0e1526">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Engo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- ===== Home ===== -->
+<section id="home" class="screen">
+  <header class="home-header">
+    <div class="wordmark">ENGO</div>
+    <div class="tagline">قارئ الـ PDF والمذاكرة — على موبايلك</div>
+  </header>
+
+  <div id="install-hint" class="install-hint hidden">
+    لتثبيت التطبيق: من Safari اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»
+  </div>
+
+  <button id="btn-open" class="primary-btn">فتح ملف PDF</button>
+  <input id="file-input" type="file" accept="application/pdf" hidden>
+  <button id="btn-scanner" class="ghost-btn scan-btn">📷 سكانر المستندات</button>
+
+  <h3 class="section-title">الملفات الأخيرة</h3>
+  <div id="tag-filter" class="tag-row hidden"></div>
+  <ul id="recent" class="recent-list"></ul>
+  <div id="recent-empty" class="empty-note">مفيش ملفات لسه — افتح أول PDF وهيفضل هنا حتى من غير نت</div>
+
+  <h3 class="section-title">النسخ الاحتياطي</h3>
+  <div class="row">
+    <button id="btn-backup" class="ghost-btn">حفظ نسخة احتياطية</button>
+    <button id="btn-restore" class="ghost-btn">استعادة نسخة</button>
+  </div>
+  <input id="restore-input" type="file" accept="application/json" hidden>
+  <div class="hint">النسخة بتشمل ملفاتك وتعليقاتك. لو التطبيق اتمسح من الكاش، حمّله تاني واسترجع النسخة من هنا.</div>
+
+  <footer class="home-footer">Engo Web — v5</footer>
+</section>
+
+<!-- ===== Viewer ===== -->
+<section id="viewer" class="screen hidden">
+  <div id="topbar">
+    <button id="btn-back" class="icon-btn" title="رجوع">→</button>
+    <div id="doc-title" class="doc-title"></div>
+    <div class="topbar-group">
+      <button id="btn-search" class="icon-btn" title="بحث">🔍</button>
+      <button id="btn-chat" class="icon-btn" title="شات AI">🤖</button>
+      <button id="btn-zoom-out" class="icon-btn" title="تصغير">−</button>
+      <span id="page-indicator" class="page-indicator"></span>
+      <button id="btn-zoom-in" class="icon-btn" title="تكبير">+</button>
+    </div>
+  </div>
+
+  <div id="pages"></div>
+
+  <div id="toolsbar">
+    <button class="tool-btn active" data-tool="select" title="تصفح">✋</button>
+    <button class="tool-btn" data-tool="highlight" title="تظليل">🖍</button>
+    <button class="tool-btn" data-tool="pen" title="قلم">✒</button>
+    <span class="tool-sep"></span>
+    <button class="color-btn" data-color="#ff5252" style="--c:#ff5252"></button>
+    <button class="color-btn" data-color="#ffd740" style="--c:#ffd740"></button>
+    <button class="color-btn" data-color="#40c4ff" style="--c:#40c4ff"></button>
+    <span class="tool-sep"></span>
+    <button id="btn-undo" class="icon-btn" title="تراجع">↩</button>
+    <button id="btn-clear-page" class="icon-btn" title="مسح تعليقات الصفحة">🗑</button>
+  </div>
+</section>
+
+<!-- ===== Scanner ===== -->
+<section id="scanner" class="screen hidden">
+  <div id="scan-camera" class="scan-view">
+    <div class="scan-top">
+      <button id="scan-close" class="icon-btn" title="إغلاق">✕</button>
+      <div class="scan-title">سكانر المستندات</div>
+      <span id="scan-count" class="scan-count"></span>
+    </div>
+    <div class="cam-stage">
+      <video id="scan-video" playsinline autoplay muted></video>
+      <button id="scan-cam-fallback" class="ghost-btn hidden">الكاميرا مش متاحة — اختار صورة من المعرض</button>
+    </div>
+    <input id="scan-file" type="file" accept="image/*" capture="environment" hidden>
+    <div id="scan-thumbs" class="thumbs"></div>
+    <div class="scan-bottom">
+      <button id="btn-scan-done" class="ghost-btn">حفظ PDF</button>
+      <button id="btn-capture" class="capture-btn" title="تصوير"></button>
+    </div>
+  </div>
+
+  <div id="scan-crop" class="scan-view hidden">
+    <div class="scan-top">
+      <button id="scan-close2" class="icon-btn" title="إغلاق">✕</button>
+      <div class="scan-title">حدد زوايا الصفحة</div>
+      <span></span>
+    </div>
+    <div class="crop-stage">
+      <canvas id="crop-canvas"></canvas>
+      <canvas id="crop-overlay"></canvas>
+      <div class="corner" id="corner-0"></div>
+      <div class="corner" id="corner-1"></div>
+      <div class="corner" id="corner-2"></div>
+      <div class="corner" id="corner-3"></div>
+    </div>
+    <div class="scan-bottom">
+      <button id="btn-crop-retake" class="ghost-btn">إعادة التصوير</button>
+      <button id="btn-crop-ok" class="primary-btn small">اعتماد القص</button>
+    </div>
+  </div>
+
+  <div id="scan-filter" class="scan-view hidden">
+    <div class="scan-top">
+      <button id="scan-close3" class="icon-btn" title="إغلاق">✕</button>
+      <div class="scan-title">اختار الفلتر</div>
+      <span></span>
+    </div>
+    <div class="filter-stage"><canvas id="filter-canvas"></canvas></div>
+    <div class="filter-row">
+      <button class="filter-btn active" data-filter="enhanced">ألوان محسّنة</button>
+      <button class="filter-btn" data-filter="bw">أبيض وأسود</button>
+      <button class="filter-btn" data-filter="original">الأصلية</button>
+    </div>
+    <div class="scan-bottom">
+      <button id="btn-add-page" class="primary-btn small">إضافة الصفحة</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===== AI chat sheet ===== -->
+<div id="chat-sheet" class="sheet hidden">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <select id="chat-provider" class="provider-select">
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">Chat GPT</option>
+        <option value="claude">Claude</option>
+        <option value="deepseek">DeepSeek</option>
+      </select>
+      <button id="chat-settings" class="icon-btn" title="إعدادات AI">⚙</button>
+      <button id="chat-clear" class="icon-btn" title="مسح المحادثة">🗑</button>
+      <button id="chat-close" class="icon-btn" title="إغلاق">✕</button>
+    </div>
+    <div id="chat-messages" class="chat-messages"></div>
+    <div class="chat-quick">
+      <button id="btn-live" class="quick-btn" title="تجريبي">🎙 درس صوتي</button>
+      <button id="btn-translate-page" class="quick-btn">ترجمة الصفحة</button>
+      <button id="btn-summarize-page" class="quick-btn">تلخيص الصفحة</button>
+      <label class="attach-toggle"><input type="checkbox" id="chat-attach-img"> صورة الصفحة</label>
+    </div>
+    <div class="chat-input-row">
+      <textarea id="chat-input" rows="1" placeholder="اسأل عن المستند..."></textarea>
+      <button id="chat-send" class="send-btn">➤</button>
+    </div>
+  </div>
+</div>
+
+<div id="live-banner" class="live-banner hidden"></div>
+
+<!-- ===== Search sheet ===== -->
+<div id="search-sheet" class="sheet hidden">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div class="scan-title">بحث في المستند</div>
+      <button id="search-close" class="icon-btn" title="إغلاق">✕</button>
+    </div>
+    <div class="chat-input-row" style="padding-top:12px">
+      <input id="search-input" type="search" placeholder="كلمة أو جملة..." style="flex:1;background:var(--bg-soft);color:var(--text);border:1px solid #2b3a63;border-radius:12px;padding:10px 12px;font-family:inherit;font-size:14.5px">
+      <button id="search-go" class="send-btn" style="transform:none">🔍</button>
+    </div>
+    <div id="search-results" class="search-results"></div>
+  </div>
+</div>
+
+<!-- ===== Tag picker sheet ===== -->
+<div id="tag-picker" class="sheet hidden" data-doc-id="">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div class="scan-title">وسوم الملف</div>
+      <button id="tag-picker-close" class="icon-btn" title="إغلاق">✕</button>
+    </div>
+    <div class="settings-body">
+      <div id="tag-picker-list" class="tag-row"></div>
+      <div class="chat-input-row" style="padding:8px 0 0">
+        <input id="new-tag-name" type="text" placeholder="وسم جديد..." style="flex:1;background:var(--bg-soft);color:var(--text);border:1px solid #2b3a63;border-radius:12px;padding:10px 12px;font-family:inherit;font-size:14px">
+        <button id="btn-new-tag" class="quick-btn">إضافة</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AI settings sheet ===== -->
+<div id="settings-sheet" class="sheet hidden">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div class="scan-title">مفاتيح الـ AI</div>
+      <button id="settings-close" class="icon-btn" title="إغلاق">✕</button>
+    </div>
+    <div class="settings-body">
+      <div class="hint">المفاتيح بتتخزن على موبايلك بس، مش بتتبعت لأي سيرفر غير سيرفر المزود نفسه وقت السؤال.</div>
+      <label>Google Gemini</label>
+      <input id="key-gemini" type="password" dir="ltr" placeholder="AIza..." autocomplete="off">
+      <label>Chat GPT (OpenAI)</label>
+      <input id="key-openai" type="password" dir="ltr" placeholder="sk-..." autocomplete="off">
+      <label>Claude</label>
+      <input id="key-claude" type="password" dir="ltr" placeholder="sk-ant-..." autocomplete="off">
+      <label>DeepSeek</label>
+      <input id="key-deepseek" type="password" dir="ltr" placeholder="sk-..." autocomplete="off">
+      <button id="settings-save" class="primary-btn small">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="vendor/pdfjs/pdf.min.js"></script>
+<script src="vendor/jspdf/jspdf.umd.min.js"></script>
+<script src="app.js"></script>
+<script src="scanner.js"></script>
+<script src="ai.js"></script>
+<script src="search.js"></script>
+<script src="live.js"></script>
+</body>
+</html>
