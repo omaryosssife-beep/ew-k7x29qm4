@@ -1,5 +1,5 @@
 /* Engo Web — service worker: offline shell (protected core) */
-const VERSION = 'engo-v11';
+const VERSION = 'engo-v13';
 const CORE = [
   './',
   'index.html',
@@ -35,22 +35,27 @@ self.addEventListener('activate', e => {
   );
 });
 
-/* Cache-first for the app shell; network fallback keeps the core self-healing:
-   if the cache was wiped, the first online visit re-caches everything. */
+/* Strategy: fresh-when-online for app code (HTML/JS/CSS/manifest) so an update
+   can never mix an old page with new scripts; cache-first only for immutable
+   vendor libraries and icons. Offline still works from the cache. */
+const IMMUTABLE = /\/(vendor|icons)\//;
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
-  e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(hit => {
-      if (hit) return hit;
-      return fetch(e.request).then(resp => {
-        if (resp && resp.ok) {
-          const copy = resp.clone();
-          caches.open(VERSION).then(c => c.put(e.request, copy));
-        }
+  if (IMMUTABLE.test(url.pathname)) {
+    e.respondWith(
+      caches.match(e.request).then(hit => hit || fetch(e.request).then(resp => {
+        if (resp && resp.ok) { const copy = resp.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
         return resp;
-      });
-    })
+      }))
+    );
+    return;
+  }
+  e.respondWith(
+    fetch(e.request).then(resp => {
+      if (resp && resp.ok) { const copy = resp.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
+      return resp;
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });

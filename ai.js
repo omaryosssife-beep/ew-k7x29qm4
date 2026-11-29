@@ -114,6 +114,7 @@ const EngoAI = (() => {
     renderChat();
     const saved = (await getSetting('provider')) || 'gemini';
     $id('chat-provider').value = saved;
+    $id('chat-doc-label').textContent = 'سياق PDF · ' + (window.engoCurrentDoc().name || '');
     $id('chat-sheet').classList.remove('hidden');
   }
   function closeChat() { $id('chat-sheet').classList.add('hidden'); }
@@ -148,19 +149,33 @@ const EngoAI = (() => {
 
     try {
       const p = currentPage();
-      let ctx = '';
+      let ctx = '', ctxLabel = `نص الصفحة ${p}`;
       if (!opts.noContext) {
-        ctx = await window.engoPageText(p);
-        if (ctx.length > 12000) ctx = ctx.slice(0, 12000) + ' …';
+        if (opts.fullDoc) {
+          const total = parseInt(($id('page-indicator').textContent || '/1').split('/')[1], 10) || 1;
+          const parts = [];
+          let budget = 24000;
+          for (let q = 1; q <= total && budget > 500; q++) {
+            const t = await window.engoPageText(q);
+            if (!t.trim()) continue;
+            parts.push(`--- صفحة ${q} ---\n` + t.slice(0, Math.min(t.length, budget)));
+            budget -= t.length;
+          }
+          ctx = parts.join('\n');
+          ctxLabel = `نص المستند بالكامل (${total} صفحة)`;
+        } else {
+          ctx = await window.engoPageText(p);
+          if (ctx.length > 12000) ctx = ctx.slice(0, 12000) + ' …';
+        }
       }
       let imageB64 = null;
-      if ($id('chat-attach-img').checked) {
+      if (opts.forceImage || $id('chat-attach-img').checked) {
         imageB64 = await window.engoPageImage(p);
       }
       const recent = history.slice(-8, -1)
         .map(m => (m.role === 'user' ? 'المستخدم: ' : 'المساعد: ') + m.text).join('\n');
       const userText =
-        (ctx ? `[نص الصفحة ${p} من المستند "${window.engoCurrentDoc().name}"]\n${ctx}\n\n` : '') +
+        (ctx ? `[${ctxLabel} من المستند "${window.engoCurrentDoc().name}"]\n${ctx}\n\n` : '') +
         (recent ? '[آخر المحادثة]\n' + recent + '\n\n' : '') +
         '[السؤال]\n' + question;
       const answer = await callProvider(provider, userText, imageB64);
@@ -206,11 +221,14 @@ const EngoAI = (() => {
     }
     $id('settings-sheet').classList.remove('hidden');
   }
+  window.engoOpenSettings = openSettings;
+  let settingsDirty = false;
   async function saveSettings() {
     for (const p of Object.keys(PROVIDERS)) {
       const v = $id('key-' + p).value.trim();
       if (v) await setSetting('key-' + p, v);
     }
+    settingsDirty = false;
     $id('settings-sheet').classList.add('hidden');
     window.engoToast('اتحفظت الإعدادات');
   }
@@ -232,8 +250,35 @@ const EngoAI = (() => {
     });
     $id('btn-translate-page').onclick = translatePage;
     $id('btn-summarize-page').onclick = () => ask('لخّص الصفحة دي في نقاط قصيرة', {});
+    // PDF actions ▾ (same 4 builtins as the Windows AIChatPanel)
+    const PDF_ACTIONS = {
+      'summarize-doc': { prompt: 'Summarize the entire PDF in clear sections. Include key ideas, definitions, formulas, examples, and a short final recap. Cite page numbers when possible.', mode: 'document' },
+      'review-doc':    { prompt: 'Review the entire PDF as a study assistant. Identify its subject, structure, key claims, unclear parts, and what deserves attention. Do not solve a specific problem unless needed.', mode: 'document' },
+      'ask-page':      { prompt: 'Explain the current PDF page and answer questions about its text, images, charts, formulas, and handwriting. Mention the page number and distinguish visible facts from assumptions.', mode: 'page' },
+      'ocr-page':      { prompt: 'Transcribe all legible text on the current PDF page, including handwriting, equations, and labels. Preserve line breaks and mark uncertain words with [?].', mode: 'page', image: true },
+    };
+    const paMenu = $id('pdf-actions-menu');
+    $id('chat-pdf-actions').onclick = (e) => {
+      e.stopPropagation();
+      paMenu.classList.toggle('hidden');
+    };
+    document.addEventListener('click', () => paMenu.classList.add('hidden'));
+    paMenu.querySelectorAll('.menu-item').forEach(b => {
+      b.onclick = () => {
+        paMenu.classList.add('hidden');
+        const a = PDF_ACTIONS[b.dataset.action];
+        if (a) ask(a.prompt, { fullDoc: a.mode === 'document', forceImage: !!a.image });
+      };
+    });
     $id('chat-settings').onclick = openSettings;
-    $id('settings-close').onclick = () => $id('settings-sheet').classList.add('hidden');
+    $id('settings-close').onclick = () => window.engoDismissSheet('settings-sheet');
+    // unsaved-changes guard for the drag/backdrop dismiss paths
+    $id('settings-sheet').addEventListener('input', () => { settingsDirty = true; });
+    if (window.engoRegisterSheetGuard) window.engoRegisterSheetGuard('settings-sheet', {
+      dirty: () => settingsDirty,
+      save: async () => { await saveSettings(); },
+      discard: () => { settingsDirty = false; },
+    });
     $id('settings-save').onclick = saveSettings;
     $id('chat-clear').onclick = async () => {
       history = [];

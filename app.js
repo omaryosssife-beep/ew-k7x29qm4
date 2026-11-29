@@ -75,7 +75,17 @@ let pageCount = 0;
 let zoom = 1;
 let fitMode = 'width';               // 'width' | 'page'
 let pageRot = {};                    // page -> 0/90/180/270 (view rotation, baked on export)
-let pageTheme = 'normal';            // 'normal' | 'dark' | 'sepia'
+let pageFx = { theme: 'normal', warmth: 0, bright: 50 };  // theme: palette name or 'normal'
+const PALETTES = {
+  Dark:     { bg: '#101010', ink: '#eeeeee', name: 'داكن' },
+  Obsidian: { bg: '#1e1e1e', ink: '#e0e0e0', name: 'سبج' },
+  Midnight: { bg: '#101827', ink: '#dce8ff', name: 'منتصف الليل' },
+  Sepia:    { bg: '#302820', ink: '#f0dfbd', name: 'بني دافئ' },
+  Slate:    { bg: '#232a31', ink: '#dce4ec', name: 'رمادي مزرق' },
+  Grass:    { bg: '#102117', ink: '#d9f0dc', name: 'عشبي' },
+  Pink:     { bg: '#23131d', ink: '#f8dce8', name: 'وردي' },
+  Orange:   { bg: '#2b1b10', ink: '#ffe1c5', name: 'برتقالي' }
+};
 let annots = {};                     // page -> [annotation objects]
 let rendered = {};
 let baseScales = {};                 // page -> scale at zoom 1 (reset on mode/rotation change)
@@ -103,7 +113,7 @@ async function refreshRecent() {
       <button class="doc-tag" title="وسوم">${window.engoIcon('tag')}</button>
       <button class="doc-del" title="حذف">${window.engoIcon('x')}</button>`;
     li.querySelector('.doc-name').textContent = d.name;
-    li.querySelector('.doc-meta').onclick = () => openDoc(d.id);
+    li.querySelector('.doc-meta').onclick = () => openTab(d.id);
     li.querySelector('.doc-rename').onclick = e => {
       e.stopPropagation();
       openTextEditor('إعادة تسمية الملف', d.name, false, async v => {
@@ -123,6 +133,8 @@ async function refreshRecent() {
     li.querySelector('.doc-del').onclick = async e => {
       e.stopPropagation();
       await idbDel('docs', d.id);
+      openTabs = openTabs.filter(t => t.id !== d.id);
+      tabsPersist(); renderTabsMenu();
       refreshRecent();
     };
     const tagSpan = li.querySelector('.doc-tags');
@@ -143,7 +155,7 @@ async function pickFile(file) {
   } else {
     await idbPut('docs', { id, name: file.name, data: buf, added: Date.now(), lastOpened: Date.now() });
   }
-  await openDoc(id);
+  await openTab(id);
 }
 
 /* open an image as a one-page PDF (desktop parity: PNG/JPG/WEBP/BMP/GIF) */
@@ -165,14 +177,81 @@ async function importImage(file) {
     const name = file.name.replace(/\.[a-z0-9]+$/i, '') + '.pdf';
     const id = await engoAddPdf(name, buf);
     toast('اتفتحت كصفحة واحدة');
-    await openDoc(id);
+    await openTab(id);
   } catch (e) {
     toast('الصورة دي مش مدعومة');
   }
 }
 
 /* ---------------- viewer ---------------- */
-async function openDoc(id) {
+/* ---------------- open-file tabs (desktop parity) ---------------- */
+let openTabs = [];   // [{id, name, page, scroll, zoom, fitMode, pageFx, pageRot}]
+function tabsPersist() {
+  try { localStorage.setItem('engo-tabs', JSON.stringify({ tabs: openTabs, active: currentDocId })); } catch (e) {}
+}
+function tabsRestore() {
+  try {
+    const s = JSON.parse(localStorage.getItem('engo-tabs') || 'null');
+    if (s && Array.isArray(s.tabs)) { openTabs = s.tabs.filter(t => t && t.id); return s.active; }
+  } catch (e) {}
+  return null;
+}
+function tabSnapshot() {
+  const t = openTabs.find(t => t.id === currentDocId);
+  if (!t || !pdfDoc) return;
+  t.page = currentPageNum();
+  t.scroll = $('#pages').scrollTop;
+  t.zoom = zoom; t.fitMode = fitMode;
+  t.pageFx = { ...pageFx }; t.pageRot = { ...pageRot };
+}
+async function openTab(id) {
+  if (id !== currentDocId) tabSnapshot();
+  const rec = await idbGet('docs', id);
+  if (!rec) { openTabs = openTabs.filter(t => t.id !== id); tabsPersist(); renderTabsMenu(); return; }
+  let t = openTabs.find(t => t.id === id);
+  if (!t) { t = { id, name: rec.name, page: 1, scroll: 0 }; openTabs.push(t); }
+  t.name = rec.name;
+  const restore = (t.zoom || t.page > 1)
+    ? { page: t.page, scroll: t.scroll, zoom: t.zoom, fitMode: t.fitMode, pageFx: t.pageFx, pageRot: t.pageRot }
+    : null;
+  await openDoc(id, restore);
+  tabsPersist(); renderTabsMenu();
+}
+async function closeTab(id) {
+  openTabs = openTabs.filter(t => t.id !== id);
+  if (id === currentDocId) {
+    const next = openTabs[openTabs.length - 1];
+    if (next) { currentDocId = null; pdfDoc = null; await openTab(next.id); }
+    else {
+      currentDocId = null; pdfDoc = null;
+      $('#tabs-menu').classList.add('hidden');
+      $('#viewer').classList.add('hidden');
+      $('#home').classList.remove('hidden');
+      localStorage.removeItem('engo-session');
+      refreshRecent();
+    }
+  }
+  tabsPersist(); renderTabsMenu();
+}
+function renderTabsMenu() {
+  const m = $('#tabs-menu'); if (!m) return;
+  m.innerHTML = openTabs.length ? '' : '<div class="tab-empty">مفيش ملفات مفتوحة</div>';
+  for (const t of openTabs) {
+    const row = document.createElement('div');
+    row.className = 'tab-item' + (t.id === currentDocId ? ' active' : '');
+    const name = document.createElement('button');
+    name.className = 'tab-name'; name.textContent = t.name;
+    name.onclick = () => { $('#tabs-menu').classList.add('hidden'); openTab(t.id); };
+    const x = document.createElement('button');
+    x.className = 'tab-close'; x.title = 'قفل الملف';
+    x.innerHTML = '<i class="ic">' + window.engoIcon('x') + '</i>';
+    x.onclick = e => { e.stopPropagation(); closeTab(t.id); };
+    row.append(name, x);
+    m.appendChild(row);
+  }
+}
+
+async function openDoc(id, restore) {
   const rec = await idbGet('docs', id);
   if (!rec) return;
   rec.lastOpened = Date.now();
@@ -180,7 +259,7 @@ async function openDoc(id) {
 
   currentDocId = id;
   currentDocName = rec.name;
-  $('#doc-title').textContent = rec.name;
+  $('#doc-title-text').textContent = rec.name;
   annots = {};
   rendered = {};
   baseScales = {};
@@ -197,17 +276,21 @@ async function openDoc(id) {
   }).promise;
   pageCount = pdfDoc.numPages;
 
-  const session = JSON.parse(localStorage.getItem('engo-session') || '{}');
+  const session = restore || JSON.parse(localStorage.getItem('engo-session') || '{}');
+  const hasSaved = restore ? true : session.docId === id;
   fitMode = 'width';
-  pageTheme = 'normal';
+  pageFx = { theme: 'normal', warmth: 0, bright: 50 };
   zoom = 1;
-  if (session.docId === id) {
+  if (hasSaved) {
     zoom = session.zoom || 1;
     fitMode = session.fitMode || 'width';
-    pageTheme = session.pageTheme || 'normal';
+    if (session.pageFx) pageFx = { theme: 'normal', warmth: 0, bright: 50, ...session.pageFx };
+    else if (session.pageTheme && session.pageTheme !== 'normal')
+      pageFx.theme = { dark: 'Dark', sepia: 'Sepia' }[session.pageTheme] || 'normal';
     pageRot = session.pageRot || {};
   }
-  applyPageTheme();
+  thumbsBuilt = false; document.body.classList.remove('rail-open'); $('#rail-list').innerHTML = '';
+  applyPageFx();
   updateFitLabel();
 
   const pages = $('#pages');
@@ -231,12 +314,14 @@ async function openDoc(id) {
   $('#viewer').classList.remove('hidden');
   await loadAllAnnots();
 
+  await sizeAllWraps();
   await renderPage(1);
   for (let p = 1; p <= pageCount; p++) pageObserver.observe(pageEls[p].wrap);
 
-  if (session.docId === id) {
+  if (hasSaved) {
     const target = Math.min(session.page || 1, pageCount);
-    if (target > 1) pageEls[target].wrap.scrollIntoView();
+    if (restore && session.scroll) $('#pages').scrollTop = session.scroll;
+    else if (target > 1) pageEls[target].wrap.scrollIntoView();
     updateIndicator(target);
     saveSession(target);
   } else {
@@ -267,9 +352,25 @@ async function fitScale(page, p) {
   return s;
 }
 
+let renderGen = 0;   // bumped whenever zoom/fit/rotation invalidates pages
+// metadata-only sizing: gives every wrap its final CSS size before it renders,
+// so scroll position / restore / the page indicator are stable from the start
+async function sizeWrap(p) {
+  const page = await pdfDoc.getPage(p);
+  const fs = await fitScale(page, p);
+  const vp = page.getViewport({ scale: fs * zoom, rotation: (page.rotate + pageRotation(p)) % 360 });
+  const { base, annot } = pageEls[p];
+  base.style.width = vp.width + 'px'; base.style.height = vp.height + 'px';
+  annot.style.width = vp.width + 'px'; annot.style.height = vp.height + 'px';
+}
+async function sizeAllWraps() {
+  for (let i = 1; i <= pageCount; i += 8)
+    await Promise.all(Array.from({ length: Math.min(8, pageCount - i + 1) }, (_, k) => sizeWrap(i + k).catch(() => {})));
+}
 async function renderPage(p) {
   if (rendered[p] === 'busy') return;
   rendered[p] = 'busy';
+  const gen = renderGen;
   try {
     const page = await pdfDoc.getPage(p);
     const fs = await fitScale(page, p);
@@ -281,8 +382,14 @@ async function renderPage(p) {
     annot.width = vp.width * dpr; annot.height = vp.height * dpr;
     annot.style.width = vp.width + 'px'; annot.style.height = vp.height + 'px';
     const ctx = base.getContext('2d');
+    ctx.direction = 'ltr'; // pdf.js text positioning breaks under an RTL document
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (gen !== renderGen) { rendered[p] = false; return; } // stale render from before a zoom change
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    if (gen !== renderGen) { rendered[p] = false; return; }
+    if (pageFx.theme !== 'normal' && PALETTES[pageFx.theme])
+      colorizeCanvas(base, PALETTES[pageFx.theme].bg, PALETTES[pageFx.theme].ink);
+    applyFxFilter();
     const loading = wrap.querySelector('.page-loading');
     if (loading) loading.remove();
     drawAnnots(p);
@@ -483,6 +590,7 @@ function recognizeShape(pts) {
 let drawing = null;      // in-progress annotation
 let dragSel = null;      // moving selected annotation
 let pinch = null;        // active pinch gesture
+let lastPageTap = null;  // double-tap zoom tracking
 const activePtrs = new Map();
 
 function annotPoint(e, annot) {
@@ -502,16 +610,25 @@ function cancelDrawing() {
   drawing = null;
 }
 
+let lastPinchEnd = 0;
 function onPagesPointerDown(e) {
-  activePtrs.set(e.pointerId, [e.clientX, e.clientY]);
+  // purge stale pointers (synthetic drivers / missed pointerup): anything older than 2s
+  const now0 = Date.now();
+  for (const [id, v] of activePtrs) if (now0 - (v[2] || 0) > 2000) activePtrs.delete(id);
+  if (activePtrs.has(e.pointerId)) activePtrs.delete(e.pointerId);
+  activePtrs.set(e.pointerId, [e.clientX, e.clientY, now0]);
   if (activePtrs.size === 2) {
+    lastPageTap = null; // a pinch is never a double-tap
     cancelDrawing();
     dragSel = null;
     const pts = [...activePtrs.values()];
+    const pr = pagesEl.getBoundingClientRect();
     pinch = {
       d0: Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) || 1,
       zoom0: zoom
     };
+    pagesEl.style.transformOrigin =
+      ((pts[0][0] + pts[1][0]) / 2 - pr.left) + 'px ' + ((pts[0][1] + pts[1][1]) / 2 - pr.top) + 'px';
     return;
   }
   const wrap = e.target.closest('.page-wrap');
@@ -529,10 +646,29 @@ function onPagesPointerDown(e) {
       annot.setPointerCapture(e.pointerId);
       drawAnnots(p);
       syncSelBar();
-    } else if (selected) {
-      selected = null;
-      drawAnnots(selectedCleanup());
-      syncSelBar();
+    } else {
+      if (selected) {
+        selected = null;
+        drawAnnots(selectedCleanup());
+        syncSelBar();
+      }
+      // double-tap on the page (select/browse mode, empty spot) toggles page zoom
+      const nowTap = Date.now();
+      if (lastPageTap && nowTap - lastPageTap.t < 500 && nowTap - lastPinchEnd > 400 && Math.hypot(e.clientX - lastPageTap.x, e.clientY - lastPageTap.y) < 34) {
+        lastPageTap = null;
+        const pages = $('#pages');
+        const target = zoom < 1.8 ? 2.5 : 1;
+        const k = target / zoom;
+        const rb = wrap.getBoundingClientRect();
+        const fx = e.clientX - rb.left, fy = e.clientY - rb.top;
+        setZoom(target).then(() => {
+          const ra = wrap.getBoundingClientRect();
+          pages.scrollLeft += (ra.left + fx * k) - e.clientX;
+          pages.scrollTop += (ra.top + fy * k) - e.clientY;
+        });
+        return;
+      }
+      lastPageTap = { t: nowTap, x: e.clientX, y: e.clientY };
     }
     return;
   }
@@ -562,6 +698,7 @@ function onPagesPointerDown(e) {
     return;
   }
   // pen / highlight / shape
+  lastPageTap = null;
   e.preventDefault();
   annot.setPointerCapture(e.pointerId);
   let s;
@@ -621,10 +758,11 @@ async function onPagesPointerUp(e) {
   activePtrs.delete(e.pointerId);
   if (pinch) {
     if (activePtrs.size < 2) {
-      const k = pinch.k || 1;
+      const k = pinch.k || 1, z0 = pinch.zoom0;
       pinch = null;
+      lastPinchEnd = Date.now();
       $('#pages').style.transform = '';
-      if (Math.abs(k - 1) > 0.04) setZoom(Math.min(4, Math.max(0.5, pinch.zoom0 * k)));
+      if (Math.abs(k - 1) > 0.04) setZoom(Math.min(4, Math.max(0.5, z0 * k)));
     }
     return;
   }
@@ -654,8 +792,23 @@ async function onPagesPointerUp(e) {
   drawAnnots(p);
 }
 
+/* native-app guards: block Safari gesture zoom, callout menu, image drags on UI chrome */
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('gesturechange', e => e.preventDefault());
+document.addEventListener('gestureend', e => e.preventDefault());
+// iOS ignores user-scalable=no: any two-finger move outside the page container
+// would pinch-zoom the UI; cancel it everywhere (the page pinch is custom JS).
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => {
+  if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
+  e.preventDefault();
+});
+document.addEventListener('dragstart', e => { if (e.target && e.target.tagName === 'IMG') e.preventDefault(); });
+
 const pagesEl = $('#pages');
 pagesEl.addEventListener('pointerdown', onPagesPointerDown);
+// during a two-finger pinch the page (not the browser) owns the gesture
+pagesEl.addEventListener('touchmove', e => { if (e.touches.length >= 2) e.preventDefault(); }, { passive: false });
 pagesEl.addEventListener('pointermove', onPagesPointerMove);
 pagesEl.addEventListener('pointerup', onPagesPointerUp);
 pagesEl.addEventListener('pointercancel', onPagesPointerUp);
@@ -667,9 +820,8 @@ function pushOp(op) {
   syncUndoButtons();
 }
 function syncUndoButtons() {
-  const u = $('#btn-undo'), r = $('#btn-redo');
-  if (u) u.classList.toggle('dim', !undoStack.length);
-  if (r) r.classList.toggle('dim', !redoStack.length);
+  for (const id of ['btn-undo', 'btn-undo-top']) { const u = $('#' + id); if (u) u.classList.toggle('dim', !undoStack.length); }
+  for (const id of ['btn-redo', 'btn-redo-top']) { const r = $('#' + id); if (r) r.classList.toggle('dim', !redoStack.length); }
 }
 async function doUndo() {
   const op = undoStack.pop();
@@ -791,6 +943,8 @@ document.addEventListener('pointerdown', e => {
 
 $('#btn-undo').onclick = doUndo;
 $('#btn-redo').onclick = doRedo;
+$('#btn-undo-top').onclick = doUndo;
+$('#btn-redo-top').onclick = doRedo;
 $('#btn-clear-page').onclick = async () => {
   const p = currentPageNum();
   if (!(annots[p] || []).length) return;
@@ -803,14 +957,24 @@ $('#btn-clear-page').onclick = async () => {
 /* ---------------- session ---------------- */
 function saveSession(page) {
   localStorage.setItem('engo-session', JSON.stringify({
-    docId: currentDocId, page, zoom, fitMode, pageTheme, pageRot
+    docId: currentDocId, page, zoom, fitMode, pageFx, pageRot
   }));
+  const t = openTabs.find(t => t.id === currentDocId);
+  if (t) {
+    t.page = page; t.scroll = $('#pages').scrollTop;
+    t.zoom = zoom; t.fitMode = fitMode;
+    t.pageFx = { ...pageFx }; t.pageRot = { ...pageRot };
+    tabsPersist();
+  }
 }
 function currentPageNum() {
   return +($('#page-indicator').textContent.split('/')[0].trim()) || 1;
 }
+// bridge for live.js (focus rectangle on the page being explained)
+window.engoPageWrap = (p) => (pageEls[p] && pageEls[p].wrap) || null;
 function updateIndicator(p) {
   $('#page-indicator').textContent = p + ' / ' + pageCount;
+  updateRailCurrent(p);
 }
 let scrollTick = false;
 $('#pages').addEventListener('scroll', () => {
@@ -836,6 +1000,7 @@ $('#pages').addEventListener('scroll', () => {
 async function setZoom(z) {
   zoom = Math.min(4, Math.max(0.5, z));
   rendered = {};
+  renderGen++;
   for (let p = 1; p <= pageCount; p++) {
     const r = pageEls[p].wrap.getBoundingClientRect();
     if (r.bottom > -800 && r.top < window.innerHeight + 800) renderPage(p);
@@ -850,6 +1015,7 @@ function updateFitLabel() {
 async function applyFit() {
   baseScales = {};
   rendered = {};
+  renderGen++;
   for (let p = 1; p <= pageCount; p++) {
     const r = pageEls[p].wrap.getBoundingClientRect();
     if (r.bottom > -800 && r.top < window.innerHeight + 800) renderPage(p);
@@ -861,16 +1027,77 @@ async function rotatePage(p, all) {
   for (const q of ps) pageRot[q] = ((pageRot[q] || 0) + 90) % 360;
   baseScales = {};
   rendered = {};
+  renderGen++;
   for (let q = 1; q <= pageCount; q++) {
     const r = pageEls[q].wrap.getBoundingClientRect();
     if (ps.includes(q) || (r.bottom > -800 && r.top < window.innerHeight + 800)) renderPage(q);
   }
   saveSession(currentPageNum());
 }
-function applyPageTheme() {
-  const f = pageTheme === 'dark' ? 'invert(0.93) hue-rotate(180deg)' :
-            pageTheme === 'sepia' ? 'sepia(0.45) brightness(0.96)' : '';
+/* two-color recolor like the desktop app: grayscale luminance mapped onto bg..ink */
+function hexRgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+function colorizeCanvas(canvas, bg, ink) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  if (!w || !h) return;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data, b = hexRgb(bg), k = hexRgb(ink);
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 255000;
+    d[i]     = k[0] + (b[0] - k[0]) * lum;
+    d[i + 1] = k[1] + (b[1] - k[1]) * lum;
+    d[i + 2] = k[2] + (b[2] - k[2]) * lum;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+/* warmth + brightness as live CSS filter (no re-render needed) */
+function applyFxFilter() {
+  const parts = [];
+  if (pageFx.warmth > 0) parts.push(`sepia(${(pageFx.warmth * 0.0045).toFixed(3)}) hue-rotate(-8deg)`);
+  const f = parts.join(' ');
   document.querySelectorAll('.page-wrap canvas:first-child').forEach(c => { c.style.filter = f; });
+}
+function applyPageFx() { applyFxFilter(); syncFxSheet(); }
+// Smooth re-fit of page content when the thumbnails rail opens/closes: shrink or grow the
+// pages with a transform in step with the margin slide, then re-render crisp at the new fit.
+let railFitGen = 0;
+function refitPagesForRail(open) {
+  if (typeof pdfDoc === 'undefined' || !pdfDoc || zoom !== 1) return;
+  const pagesEl = $('#pages');
+  const oldW = pagesEl.clientWidth - 20;
+  const newW = oldW + (open ? -88 : 88);
+  if (newW <= 60) return;
+  const ratio = newW / oldW;
+  const wraps = Object.values(pageEls).map(o => o.wrap);
+  for (const w of wraps) { w.style.transition = 'transform .22s ease'; w.style.transformOrigin = 'top center'; w.style.transform = `scale(${ratio})`; }
+  const gen = ++railFitGen;
+  setTimeout(async () => {
+    if (gen !== railFitGen) return;
+    baseScales = {};
+    for (const w of wraps) { w.style.transition = ''; w.style.transform = ''; }
+    // resize every page to the new fit (even off-screen ones) so no horizontal overflow remains
+    for (let p = 1; p <= pageCount; p++) {
+      try {
+        const page = await pdfDoc.getPage(p);
+        const fs = await fitScale(page, p);
+        const vp = page.getViewport({ scale: fs * zoom, rotation: (page.rotate + pageRotation(p)) % 360 });
+        const { base, annot } = pageEls[p];
+        base.style.width = vp.width + 'px'; base.style.height = vp.height + 'px';
+        annot.style.width = vp.width + 'px'; annot.style.height = vp.height + 'px';
+      } catch (e) {}
+    }
+    await rerenderVisible();
+  }, 260);
+}
+
+async function rerenderVisible() {
+  rendered = {};
+  renderGen++;
+  for (let p = 1; p <= pageCount; p++) {
+    const r = pageEls[p].wrap.getBoundingClientRect();
+    if (r.bottom > -800 && r.top < window.innerHeight + 800) await renderPage(p);
+  }
+  saveSession(currentPageNum());
 }
 
 /* ---------------- overflow menu ---------------- */
@@ -880,7 +1107,13 @@ $('#btn-menu').onclick = e => {
 };
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('#viewer-menu') && !e.target.closest('#btn-menu')) $('#viewer-menu').classList.add('hidden');
+  if (!e.target.closest('#tabs-menu') && !e.target.closest('#doc-title')) $('#tabs-menu').classList.add('hidden');
 });
+$('#doc-title').onclick = e => {
+  e.stopPropagation();
+  renderTabsMenu();
+  $('#tabs-menu').classList.toggle('hidden');
+};
 $('#menu-fit').onclick = () => {
   fitMode = fitMode === 'width' ? 'page' : 'width';
   updateFitLabel();
@@ -890,17 +1123,149 @@ $('#menu-fit').onclick = () => {
 $('#menu-rotate').onclick = () => { $('#viewer-menu').classList.add('hidden'); rotatePage(currentPageNum(), false); };
 $('#menu-rotate-all').onclick = () => { $('#viewer-menu').classList.add('hidden'); rotatePage(currentPageNum(), true); };
 $('#menu-theme').onclick = () => {
-  pageTheme = pageTheme === 'normal' ? 'dark' : pageTheme === 'dark' ? 'sepia' : 'normal';
-  applyPageTheme();
   $('#viewer-menu').classList.add('hidden');
-  toast('سمة الصفحة: ' + ({ normal: 'عادية', dark: 'داكنة', sepia: 'سيبيا' }[pageTheme]), 1500);
-  saveSession(currentPageNum());
+  syncFxSheet();
+  $('#pagefx-sheet').classList.remove('hidden');
 };
-$('#menu-present').onclick = async () => {
+let fxSheetBuilt = false;
+const FX_THEMES = () => ({ normal: { bg: '#ffffff', ink: '#111111', name: 'عادية' }, ...PALETTES });
+function syncFxSheet() {
+  const sel = $('#fx-theme-select');
+  const all = FX_THEMES();
+  if (!fxSheetBuilt) {
+    fxSheetBuilt = true;
+    for (const [key, p] of Object.entries(all)) {
+      const o = document.createElement('option');
+      o.value = key; o.textContent = p.name;
+      sel.appendChild(o);
+    }
+    sel.onchange = async () => {
+      pageFx.theme = sel.value;
+      await rerenderVisible();
+      toast(sel.value === 'normal' ? 'سمة الصفحة: عادية' : 'سمة الصفحة: ' + all[sel.value].name, 1500);
+    };
+    $('#fx-warmth').oninput = e => {
+      pageFx.warmth = +e.target.value; $('#fx-warmth-val').textContent = e.target.value;
+      applyFxFilter(); saveSession(currentPageNum());
+    };
+    $('#pagefx-reset').onclick = async () => {
+      pageFx = { theme: 'normal', warmth: 0, bright: 50 };
+      syncFxSheet(); await rerenderVisible();
+      toast('اترجعت الصفحة لطبيعتها', 1500);
+    };
+    $('#pagefx-close').onclick = () => dismissSheet($('#pagefx-sheet'));
+
+
+  }
+  sel.value = pageFx.theme in FX_THEMES() ? pageFx.theme : 'normal';
+  $('#fx-warmth').value = pageFx.warmth; $('#fx-warmth-val').textContent = pageFx.warmth;
+}
+/* ---------------- sheets: drag-to-dismiss + unsaved-changes guard ---------------- */
+const sheetGuards = {};
+window.engoRegisterSheetGuard = (id, g) => { sheetGuards[id] = g; };
+function hideSheet(sheet) {
+  const card = sheet.querySelector('.sheet-card');
+  if (!card) { sheet.classList.add('hidden'); return; }
+  card.style.transition = 'transform .28s cubic-bezier(.32,.72,.35,1)';
+  card.style.transform = 'translateY(105%)';
+  setTimeout(() => { sheet.classList.add('hidden'); card.style.transition = ''; card.style.transform = ''; }, 300);
+}
+function askSaveDiscard(sheet, g) {
+  const ar = (localStorage.getItem('engo-lang') || 'ar') === 'ar';
+  const pop = document.createElement('div');
+  pop.className = 'confirm-pop';
+  pop.innerHTML = '<div class="confirm-card"><div class="confirm-q">' + (ar ? 'هل تريد الحفظ؟' : 'Save changes?') + '</div><div class="confirm-btns">'
+    + '<button class="btn primary sm-btn" data-a="save">' + (ar ? 'حفظ' : 'Save') + '</button>'
+    + '<button class="btn sm-btn" data-a="discard">' + (ar ? 'تجاهل' : 'Discard') + '</button>'
+    + '<button class="btn ghost sm-btn" data-a="cancel">' + (ar ? 'إلغاء' : 'Cancel') + '</button></div></div>';
+  sheet.appendChild(pop);
+  pop.querySelector('[data-a="save"]').onclick = async () => { pop.remove(); try { await g.save(); } catch (e) {} hideSheet(sheet); };
+  pop.querySelector('[data-a="discard"]').onclick = () => { pop.remove(); if (g.discard) g.discard(); hideSheet(sheet); };
+  pop.querySelector('[data-a="cancel"]').onclick = () => { pop.remove(); const c = sheet.querySelector('.sheet-card'); if (c) c.style.transform = ''; };
+}
+function dismissSheet(sheet) {
+  const g = sheetGuards[sheet.id];
+  if (g && g.dirty && g.dirty()) { askSaveDiscard(sheet, g); return; }
+  hideSheet(sheet);
+}
+window.engoDismissSheet = id => { const s = document.getElementById(id); if (s && !s.classList.contains('hidden')) dismissSheet(s); };
+
+function attachSheetBehavior(sheet) {
+  const card = sheet.querySelector('.sheet-card');
+  if (!card) return;
+  const grip = document.createElement('div');
+  grip.className = 'sheet-grip';
+  grip.innerHTML = '<i></i>';
+  card.prepend(grip);
+  sheet.addEventListener('click', e => { if (e.target === sheet) dismissSheet(sheet); });
+  let startY = null, dy = 0, vel = 0, lastY = 0, lastT = 0, captured = false;
+  card.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!e.target.closest('.sheet-grip')) {
+      let el = e.target, scroller = null;
+      while (el && el !== card) {
+        if (el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) { scroller = el; break; }
+        el = el.parentElement;
+      }
+      if (scroller && scroller.scrollTop > 0) return;   // content scrolled: normal scroll, no dismiss
+    }
+    startY = lastY = e.clientY; dy = 0; vel = 0; lastT = performance.now(); captured = false;
+  });
+  card.addEventListener('pointermove', e => {
+    if (startY === null) return;
+    const d = e.clientY - startY;
+    if (d < -6) { startY = null; return; }              // scrolling content up: not a dismiss
+    if (!captured && d > 8) { try { card.setPointerCapture(e.pointerId); captured = true; } catch (err) {} }
+    if (!captured) return;
+    const now = performance.now();
+    vel = 0.75 * vel + 0.25 * ((e.clientY - lastY) / Math.max(1, now - lastT));
+    lastY = e.clientY; lastT = now;
+    dy = Math.max(0, d);
+    card.style.transform = 'translateY(' + dy + 'px)';
+  });
+  const endDrag = () => {
+    if (startY === null) return;
+    const was = captured, d = dy, v = vel;
+    startY = null; dy = 0; captured = false;
+    if (!was) return;
+    if (d > 110 || v > 0.55) dismissSheet(sheet);
+    else { card.style.transition = 'transform .22s cubic-bezier(.32,.72,.35,1)'; card.style.transform = ''; setTimeout(() => { card.style.transition = ''; }, 240); }
+  };
+  card.addEventListener('pointerup', endDrag);
+  card.addEventListener('pointercancel', endDrag);
+}
+document.querySelectorAll('.sheet').forEach(attachSheetBehavior);
+
+/* ---------------- present mode ---------------- */
+let presentHideTimer = 0, presentClickTimer = 0, presentPrevTool = null, presentPushed = false;
+function presentExitVisible() { return !$('#present-exit').classList.contains('hidden'); }
+function showPresentExit() {
+  $('#present-exit').classList.remove('hidden');
+  clearTimeout(presentHideTimer);
+  presentHideTimer = setTimeout(hidePresentExit, 3000);
+}
+function hidePresentExit() { clearTimeout(presentHideTimer); $('#present-exit').classList.add('hidden'); }
+async function enterPresent() {
   $('#viewer-menu').classList.add('hidden');
+  if (!pdfDoc) return;
+  presentPrevTool = currentTool;
+  if (currentTool !== 'select') setTool('select');
   document.body.classList.add('present');
   try { await document.documentElement.requestFullscreen(); } catch (e) {}
-};
+  if (!presentPushed) { try { history.pushState({ engoPresent: 1 }, ''); presentPushed = true; } catch (e) {} }
+  showPresentExit();
+}
+function exitPresent(fromPop) {
+  if (!document.body.classList.contains('present')) return;
+  document.body.classList.remove('present');
+  hidePresentExit();
+  if (presentPrevTool && presentPrevTool !== 'select') setTool(presentPrevTool);
+  presentPrevTool = null;
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  if (!fromPop && presentPushed) { try { history.back(); } catch (e) {} }
+  presentPushed = false;
+}
+$('#menu-present').onclick = enterPresent;
 $('#menu-fullscreen').onclick = async () => {
   $('#viewer-menu').classList.add('hidden');
   try {
@@ -908,13 +1273,19 @@ $('#menu-fullscreen').onclick = async () => {
     else await document.documentElement.requestFullscreen();
   } catch (e) {}
 };
-document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement) document.body.classList.remove('present');
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) exitPresent(false); });
+$('#present-exit').onclick = () => exitPresent(false);
+window.addEventListener('popstate', () => { if (document.body.classList.contains('present')) exitPresent(true); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('present')) exitPresent(false); });
+// single tap on the page toggles the exit button; double-tap (zoom) cancels it; scrolling hides it
+pagesEl.addEventListener('click', e => {
+  if (!document.body.classList.contains('present') || e.target.closest('#present-exit')) return;
+  if (Date.now() - lastPinchEnd < 400) return;
+  clearTimeout(presentClickTimer);
+  presentClickTimer = setTimeout(() => { if (presentExitVisible()) hidePresentExit(); else showPresentExit(); }, 280);
 });
-$('#present-exit').onclick = async () => {
-  document.body.classList.remove('present');
-  try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
-};
+pagesEl.addEventListener('dblclick', () => clearTimeout(presentClickTimer));
+pagesEl.addEventListener('scroll', () => { if (document.body.classList.contains('present') && presentExitVisible()) hidePresentExit(); }, { passive: true });
 $('#menu-export').onclick = () => { $('#viewer-menu').classList.add('hidden'); exportPdf(); };
 
 /* ---------------- export PDF with annotations ---------------- */
@@ -931,6 +1302,7 @@ async function exportPdf() {
       const c = document.createElement('canvas');
       c.width = vp.width; c.height = vp.height;
       const ctx = c.getContext('2d');
+      ctx.direction = 'ltr';
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
       for (const s of (annots[p] || [])) drawOne(ctx, s, c.width, c.height, (c.width / (vp.width)));
       const img = c.toDataURL('image/jpeg', 0.86);
@@ -955,39 +1327,49 @@ async function exportPdf() {
   }
 }
 
-/* ---------------- page thumbnails ---------------- */
+/* ---------------- page thumbnails rail (side strip) ---------------- */
 let thumbsBuilt = false;
 $('#btn-thumbs').onclick = async () => {
-  $('#thumbs-sheet').classList.remove('hidden');
-  if (thumbsBuilt) return;
+  const open = document.body.classList.toggle('rail-open');
+  $('#thumbs-rail').setAttribute('aria-hidden', open ? 'false' : 'true');
+  refitPagesForRail(open);
+  if (!open || thumbsBuilt) return;
   thumbsBuilt = true;
-  const list = $('#thumbs-list');
+  const list = $('#rail-list');
   for (let p = 1; p <= pageCount; p++) {
     const d = document.createElement('div');
-    d.className = 'thumb-item';
+    d.className = 'rail-item';
     d.innerHTML = `<div class="thumb-ph">ص ${p}</div><span class="thumb-num">${p}</span>`;
-    d.onclick = () => {
-      $('#thumbs-sheet').classList.add('hidden');
-      window.engoScrollToPage(p);
-    };
+    d.onclick = () => window.engoScrollToPage(p);
     list.appendChild(d);
   }
+  updateRailCurrent(currentPageNum());
   for (let p = 1; p <= pageCount; p++) {
     try {
       const page = await pdfDoc.getPage(p);
-      const v1 = page.getViewport({ scale: 1, rotation: (page.rotate + pageRotation(p)) % 360 });
-      const vp = page.getViewport({ scale: 96 / v1.width, rotation: (page.rotate + pageRotation(p)) % 360 });
+      const rot = (page.rotate + pageRotation(p)) % 360;
+      const v1 = page.getViewport({ scale: 1, rotation: rot });
+      const vp = page.getViewport({ scale: 62 / v1.width, rotation: rot });
       const c = document.createElement('canvas');
       c.width = vp.width; c.height = vp.height;
-      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const tctx = c.getContext('2d'); tctx.direction = 'ltr';
+      await page.render({ canvasContext: tctx, viewport: vp }).promise;
       const item = list.children[p - 1];
+      if (!item) break;
       const ph = item.querySelector('.thumb-ph');
       ph.textContent = '';
       ph.appendChild(c);
-    } catch (e) {}
+    } catch (e) { break; }
   }
 };
-$('#thumbs-close').onclick = () => $('#thumbs-sheet').classList.add('hidden');
+function updateRailCurrent(p) {
+  const list = $('#rail-list');
+  if (!list || !list.children.length) return;
+  [...list.children].forEach((el, i) => el.classList.toggle('current', i === p - 1));
+  const cur = list.children[p - 1];
+  if (cur && document.body.classList.contains('rail-open'))
+    cur.scrollIntoView({ block: 'nearest' });
+}
 
 /* ---------------- nav ---------------- */
 $('#btn-prev').onclick = () => window.engoScrollToPage(currentPageNum() - 1);
@@ -1067,21 +1449,30 @@ document.querySelectorAll('#home-tabbar .tab').forEach(t => t.onclick = () => {
   $('#page-library').classList.toggle('hidden', tab !== 'library');
   $('#page-backup').classList.toggle('hidden', tab !== 'backup');
 });
-$('#btn-home-account').onclick = () => toast('تسجيل الدخول بالحساب جاي في التحديث الجاي');
 
-/* ---------------- appearance: theme + accent ---------------- */
+/* ---------------- appearance: the desktop app's 6 themes ---------------- */
+const THEME_NAMES = ['dark', 'midnight', 'light', 'grass', 'pink', 'orange'];
 function applyAppearance() {
-  const t = localStorage.getItem('engo-theme') || 'dark';
-  const a = localStorage.getItem('engo-accent') || 'indigo';
+  // one-time migration: a previously picked accent maps to the matching desktop theme
+  if (!localStorage.getItem('engo-theme-v2')) {
+    const oldAccent = localStorage.getItem('engo-accent');
+    if (oldAccent) {
+      const map = { pink: 'pink', orange: 'orange', green: 'grass', teal: 'grass', blue: 'midnight', indigo: 'dark', violet: 'dark' };
+      localStorage.setItem('engo-theme', map[oldAccent] || 'dark');
+      localStorage.removeItem('engo-accent');
+    }
+    localStorage.setItem('engo-theme-v2', '1');
+  }
+  let t = localStorage.getItem('engo-theme') || 'dark';
+  if (!THEME_NAMES.includes(t)) t = 'dark';
   document.body.dataset.theme = t;
-  document.body.dataset.accent = a;
-  document.querySelectorAll('[data-theme-val]').forEach(b => b.classList.toggle('active', b.dataset.themeVal === t));
-  document.querySelectorAll('[data-accent-val]').forEach(b => b.classList.toggle('active', b.dataset.accentVal === a));
+  const sel = $('#theme-select');
+  if (sel) sel.value = t;
 }
-document.querySelectorAll('[data-theme-val]').forEach(b => b.onclick = () => { localStorage.setItem('engo-theme', b.dataset.themeVal); applyAppearance(); });
-document.querySelectorAll('[data-accent-val]').forEach(b => b.onclick = () => { localStorage.setItem('engo-accent', b.dataset.accentVal); applyAppearance(); });
+const themeSel = $('#theme-select');
+if (themeSel) themeSel.onchange = () => { localStorage.setItem('engo-theme', themeSel.value); applyAppearance(); };
 applyAppearance();
-$('#btn-home-settings').onclick = () => $('#settings-sheet').classList.remove('hidden');
+$('#btn-home-settings').onclick = () => { if (window.engoOpenSettings) window.engoOpenSettings(); else $('#settings-sheet').classList.remove('hidden'); };
 document.querySelectorAll('[data-lang-val]').forEach(b => b.onclick = () => window.engoI18n.setLang(b.dataset.langVal));
 
 /* ---------------- merge PDFs (desktop parity: pdf_merge) ---------------- */
@@ -1117,8 +1508,6 @@ $('#btn-back').onclick = () => {
   localStorage.removeItem('engo-session');
   refreshRecent();
 };
-$('#btn-zoom-in').onclick = () => rezoom(0.25);
-$('#btn-zoom-out').onclick = () => rezoom(-0.25);
 
 /* ---------------- scanner bridge ---------------- */
 async function engoAddPdf(name, buf) {
@@ -1127,7 +1516,7 @@ async function engoAddPdf(name, buf) {
   return id;
 }
 window.engoAddPdf = engoAddPdf;
-window.engoOpenDoc = id => openDoc(id);
+window.engoOpenDoc = id => openTab(id);
 window.engoToast = toast;
 window.engoRefreshRecent = () => refreshRecent();
 
@@ -1165,13 +1554,26 @@ window.engoPageImage = async p => {
   const vp = page.getViewport({ scale: 1.3, rotation: (page.rotate + pageRotation(p)) % 360 });
   const c = document.createElement('canvas');
   c.width = vp.width; c.height = vp.height;
-  await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+  const pctx = c.getContext('2d'); pctx.direction = 'ltr';
+  await page.render({ canvasContext: pctx, viewport: vp }).promise;
   return c.toDataURL('image/jpeg', 0.8).split(',')[1];
 };
 
 /* ---------------- boot ---------------- */
 (async () => {
+  // lock background scrolling whenever a sheet/modal is open
+  const lockScroll = () => document.body.classList.toggle('no-scroll', !!document.querySelector('.sheet:not(.hidden)'));
+  new MutationObserver(lockScroll).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+
   if ('serviceWorker' in navigator) {
+    // a newer SW taking control means a fresh version: reload once so HTML/JS never mix versions
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      location.reload();
+    });
     try { await navigator.serviceWorker.register('sw.js'); } catch (e) {}
   }
   await dbPromise;
@@ -1181,9 +1583,14 @@ window.engoPageImage = async p => {
   const isIOS = /iphone|ipad/i.test(navigator.userAgent);
   if (isIOS && !navigator.standalone) $('#install-hint').classList.remove('hidden');
 
-  // auto-resume last session
+  // auto-resume last session (splash stays up until the doc is back)
+  const activeTab = tabsRestore();
   const session = JSON.parse(localStorage.getItem('engo-session') || '{}');
-  if (session.docId && (await idbGet('docs', session.docId))) {
-    openDoc(session.docId).catch(() => {});
-  }
+  const resumeId = (activeTab && (await idbGet('docs', activeTab))) ? activeTab
+    : (session.docId && (await idbGet('docs', session.docId))) ? session.docId : null;
+  if (resumeId) {
+    try { await openTab(resumeId); } catch (e) {}
+  } else renderTabsMenu();
+  const sp = document.getElementById('splash');
+  if (sp) { sp.classList.add('sp-hide'); setTimeout(() => sp.remove(), 450); }
 })();

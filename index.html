@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Engo</title>
 <meta name="theme-color" content="#0B0916">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,18 +13,57 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-startup-image" href="icons/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="icons/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="icons/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="icons/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="icons/splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="icons/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)">
+<link rel="apple-touch-startup-image" href="icons/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)">
+<style>
+#splash{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0B0916;color:#EDEAF6;font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif}
+#splash img{width:88px;height:88px;border-radius:22px;box-shadow:0 14px 44px rgba(108,123,255,.35)}
+#splash .sp-name{font-size:23px;font-weight:800;letter-spacing:2px}
+#splash .sp-msg{font-size:13.5px;font-weight:600;opacity:.72}
+#splash .sp-bar{width:132px;height:3px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+#splash .sp-bar i{display:block;width:42%;height:100%;border-radius:99px;background:#6C7BFF;animation:sp-sweep 1.15s ease-in-out infinite}
+@keyframes sp-sweep{0%{transform:translateX(130%)}100%{transform:translateX(-330%)}}
+#splash.sp-hide{opacity:0;transition:opacity .35s}
+</style>
 <link rel="stylesheet" href="app.css">
 </head>
-<body data-theme="dark" data-accent="indigo">
+<body data-theme="dark">
+
+<div id="splash" role="status">
+  <img src="icons/icon-192.png" alt="Engo">
+  <div class="sp-name">ENGO</div>
+  <div class="sp-msg" id="splash-msg">جاري الفتح…</div>
+  <div class="sp-bar"><i></i></div>
+</div>
+<script>try{if((localStorage.getItem('engo-lang')||'ar')==='en'){var m=document.getElementById('splash-msg');if(m)m.textContent='Opening\u2026';}}catch(e){}</script>
 
 <div class="glow glow-a"></div>
 <div class="glow glow-b"></div>
+
+<!-- ===== Sign-in gate: the whole app stays behind this until signed in ===== -->
+<div id="auth-gate">
+  <div class="gate-card">
+    <img class="gate-logo" src="icons/icon-192.png" alt="Engo" draggable="false">
+    <div class="brand-name gate-brand">ENGO</div>
+    <div class="brand-sub">قارئ الـ PDF والمذاكرة</div>
+    <div class="gate-title">تسجيل الدخول</div>
+    <button id="btn-gate-google" class="btn google-btn">
+      <svg class="g-logo" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.92l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.27A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.27v-3.1H1.29a12 12 0 0 0 0 10.74l3.98-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44A11.98 11.98 0 0 0 12 0 12 12 0 0 0 1.29 6.63l3.98 3.1C6.22 6.88 8.87 4.77 12 4.77z"/></svg>
+      المتابعة بحساب Google
+    </button>
+  </div>
+</div>
 
 <!-- ===== Home ===== -->
 <section id="home" class="screen">
   <header class="top">
     <div class="brand">
-      <div class="logo-badge">E</div>
+      <img class="logo-badge" src="icons/icon-192.png" alt="Engo" draggable="false">
       <div>
         <div class="brand-name">ENGO</div>
         <div class="brand-sub">قارئ الـ PDF والمذاكرة</div>
@@ -66,7 +105,7 @@
       </div>
       <div class="card">
         <div class="card-title">عن التطبيق</div>
-        <div class="card-text">Engo Web — v10 · نسخة الموبايل من EngoPDFViewer. بياناتك على جهازك ومع نسختك الاحتياطية.</div>
+        <div class="card-text">Engo Web — v13 · نسخة الموبايل من EngoPDFViewer. بياناتك على جهازك ومع نسختك الاحتياطية.</div>
       </div>
     </div>
   </main>
@@ -91,30 +130,35 @@
 <section id="viewer" class="screen hidden">
   <div id="topbar">
     <button id="btn-back" class="ghost-btn" title="رجوع"><i class="ic" data-icon="arrow-right"></i></button>
-    <div id="doc-title" class="doc-title"></div>
-    <div class="topbar-group">
-      <button id="btn-search" class="ghost-btn" title="بحث"><i class="ic" data-icon="search"></i></button>
-      <button id="btn-chat" class="ghost-btn" title="شات AI"><i class="ic" data-icon="bot"></i></button>
-      <button id="btn-menu" class="ghost-btn" title="خيارات"><i class="ic" data-icon="ellipsis"></i></button>
-    </div>
+    <button id="btn-thumbs" class="ghost-btn" title="الصفحات"><i class="ic" data-icon="layout-grid"></i></button>
+    <button id="doc-title" class="doc-title" title="الملفات المفتوحة"><span id="doc-title-text"></span><i class="ic" data-icon="chevron-down"></i></button>
   </div>
 
   <div id="navbar">
-    <button id="btn-zoom-out" class="ghost-btn sm" title="تصغير"><i class="ic" data-icon="minus"></i></button>
-    <button id="btn-prev" class="ghost-btn sm" title="السابق"><i class="ic" data-icon="chevron-right"></i></button>
-    <span id="page-indicator" class="page-indicator" title="اضغط لكتابة رقم صفحة"></span>
-    <input id="page-jump" class="page-jump hidden" type="tel" inputmode="numeric" dir="ltr">
-    <button id="btn-next" class="ghost-btn sm" title="التالي"><i class="ic" data-icon="chevron-left"></i></button>
-    <button id="btn-zoom-in" class="ghost-btn sm" title="تكبير"><i class="ic" data-icon="plus"></i></button>
-    <span class="nav-sep"></span>
-    <button id="btn-thumbs" class="ghost-btn sm" title="الصفحات"><i class="ic" data-icon="layout-grid"></i></button>
+    <div class="nav-group">
+      <button id="btn-undo-top" class="ghost-btn sm dim" title="تراجع"><i class="ic" data-icon="undo"></i></button>
+      <button id="btn-redo-top" class="ghost-btn sm dim" title="إعادة"><i class="ic" data-icon="redo"></i></button>
+    </div>
+    <div class="nav-pager">
+      <button id="btn-prev" class="ghost-btn sm" title="السابق"><i class="ic" data-icon="chevron-right"></i></button>
+      <span id="page-indicator" class="page-indicator" title="اضغط لكتابة رقم صفحة"></span>
+      <input id="page-jump" class="page-jump hidden" type="tel" inputmode="numeric" dir="ltr">
+      <button id="btn-next" class="ghost-btn sm" title="التالي"><i class="ic" data-icon="chevron-left"></i></button>
+    </div>
+    <div class="nav-group">
+      <button id="btn-search" class="ghost-btn sm" title="بحث"><i class="ic" data-icon="search"></i></button>
+      <button id="btn-chat" class="ghost-btn sm" title="شات AI"><i class="ic" data-icon="bot"></i></button>
+      <button id="btn-menu" class="ghost-btn sm" title="خيارات"><i class="ic" data-icon="ellipsis"></i></button>
+    </div>
   </div>
+
+  <div id="tabs-menu" class="menu hidden"></div>
 
   <div id="viewer-menu" class="menu hidden">
     <button id="menu-fit" class="menu-item"><i class="ic" data-icon="maximize"></i> ملاءمة الصفحة للشاشة</button>
     <button id="menu-rotate" class="menu-item"><i class="ic" data-icon="rotate-cw"></i> تدوير الصفحة</button>
     <button id="menu-rotate-all" class="menu-item"><i class="ic" data-icon="rotate-cw"></i> تدوير كل الصفحات</button>
-    <button id="menu-theme" class="menu-item"><i class="ic" data-icon="contrast"></i> سمة الصفحة (عادية/داكنة/سيبيا)</button>
+    <button id="menu-theme" class="menu-item"><i class="ic" data-icon="contrast"></i> سمة الصفحة</button>
     <button id="menu-present" class="menu-item"><i class="ic" data-icon="presentation"></i> وضع العرض</button>
     <button id="menu-fullscreen" class="menu-item"><i class="ic" data-icon="expand"></i> ملء الشاشة</button>
     <button id="menu-export" class="menu-item"><i class="ic" data-icon="download"></i> تنزيل PDF بالتعليقات</button>
@@ -149,6 +193,14 @@
     <button id="btn-undo" class="tool-btn dim" title="تراجع"><i class="ic" data-icon="undo"></i></button>
     <button id="btn-redo" class="tool-btn dim" title="إعادة"><i class="ic" data-icon="redo"></i></button>
     <button id="btn-clear-page" class="tool-btn" title="مسح تعليقات الصفحة"><i class="ic" data-icon="trash-2"></i></button>
+    <button id="btn-voice-switch" class="tool-btn hidden" title="أدوات الحصة الصوتية"><i class="ic" data-icon="mic"></i></button>
+  </div>
+
+  <div id="voice-toolbar" class="hidden">
+    <button id="vt-reopen" class="vt-btn" title="تفاصيل وإعدادات الحصة"><i class="ic" data-icon="sliders-horizontal"></i></button>
+    <button id="vt-switch" class="vt-btn" title="أدوات التعديل"><i class="ic" data-icon="pen"></i></button>
+    <button id="vt-ptt" class="vt-ptt" title="اضغط مع الاستمرار للتحدث · اتركه للإرسال"><i class="ic" data-icon="mic"></i></button>
+    <button id="vt-end" class="vt-btn vt-end" title="إنهاء المحادثة"><i class="ic" data-icon="phone-off"></i></button>
   </div>
 
   <div id="shape-pop" class="pop hidden">
@@ -179,8 +231,9 @@
     <input id="scan-file" type="file" accept="image/*" capture="environment" hidden>
     <div id="scan-thumbs" class="thumbs"></div>
     <div class="scan-bottom">
-      <button id="btn-scan-done" class="btn ghost">حفظ PDF</button>
+      <button id="scan-mode" class="btn ghost sm-btn">متعدد الصفحات</button>
       <button id="btn-capture" class="capture-btn" title="تصوير"></button>
+      <button id="btn-scan-done" class="btn ghost sm-btn">حفظ PDF</button>
     </div>
   </div>
 
@@ -191,14 +244,17 @@
       <span></span>
     </div>
     <div class="crop-stage">
-      <canvas id="crop-canvas"></canvas>
-      <canvas id="crop-overlay"></canvas>
-      <div class="corner" id="corner-0"></div>
-      <div class="corner" id="corner-1"></div>
-      <div class="corner" id="corner-2"></div>
-      <div class="corner" id="corner-3"></div>
+      <div id="crop-box">
+        <canvas id="crop-canvas"></canvas>
+        <canvas id="crop-overlay"></canvas>
+        <div class="corner" id="corner-0"></div>
+        <div class="corner" id="corner-1"></div>
+        <div class="corner" id="corner-2"></div>
+        <div class="corner" id="corner-3"></div>
+      </div>
     </div>
     <div class="scan-bottom">
+      <button id="btn-crop-full" class="btn ghost">الصفحة كاملة</button>
       <button id="btn-crop-retake" class="btn ghost">إعادة التصوير</button>
       <button id="btn-crop-ok" class="btn primary sm-btn">اعتماد القص</button>
     </div>
@@ -211,20 +267,45 @@
       <span></span>
     </div>
     <div class="filter-stage"><canvas id="filter-canvas"></canvas></div>
-    <div class="filter-row">
-      <button class="filter-btn active" data-filter="enhanced">ألوان محسّنة</button>
-      <button class="filter-btn" data-filter="bw">أبيض وأسود</button>
+    <div class="filter-row" id="filter-modes">
+      <button class="filter-btn active" data-filter="enhanced">تلقائي</button>
       <button class="filter-btn" data-filter="original">الأصلية</button>
+      <button class="filter-btn" data-filter="lighten">تفتيح</button>
+      <button class="filter-btn" data-filter="magic">ألوان سحرية</button>
+      <button class="filter-btn" data-filter="gray">رمادي</button>
+      <button class="filter-btn" data-filter="bw">أبيض وأسود</button>
+      <button class="filter-btn" data-filter="bw2">أبيض وأسود 2</button>
+      <button class="filter-btn" id="flt-deshadow">إزالة الظل</button>
+    </div>
+    <div class="filter-row flt-sliders">
+      <label>سطوع<input id="flt-bright" type="range" min="-50" max="50" value="0" dir="ltr"></label>
+      <label>تباين<input id="flt-contrast" type="range" min="-50" max="50" value="0" dir="ltr"></label>
+    </div>
+    <div class="filter-row" id="filter-tools">
+      <button class="filter-btn" id="flt-rotate">تدوير</button>
+      <button class="filter-btn" id="flt-deskew">تقويم</button>
+      <button class="filter-btn" id="flt-sharp">حدة</button>
+      <button class="filter-btn" id="flt-denoise">إزالة ضوضاء</button>
+      <button class="filter-btn" id="btn-filter-recrop">إعادة قص</button>
+      <button class="filter-btn" id="btn-filter-retake">إعادة تصوير</button>
     </div>
     <div class="scan-bottom">
+      <button id="btn-apply-all" class="btn ghost sm-btn">تطبيق على الكل</button>
       <button id="btn-add-page" class="btn primary sm-btn">إضافة الصفحة</button>
     </div>
   </div>
 </section>
 
-<!-- ===== Chat sheet ===== -->
+<!-- ===== Chat sheet (Windows: AIChatPanel) ===== -->
 <div id="chat-sheet" class="sheet hidden">
   <div class="sheet-card">
+    <div class="chat-title-row">
+      <div>
+        <div class="scan-title">Engo AI · المحادثة</div>
+        <div class="chat-subtitle">مساعدك الدراسي لملفات PDF</div>
+      </div>
+      <button id="chat-close" class="ghost-btn sm" title="إغلاق قسم المحادثة"><i class="ic" data-icon="x"></i></button>
+    </div>
     <div class="sheet-head">
       <select id="chat-provider" class="provider-select">
         <option value="gemini">Google Gemini</option>
@@ -232,13 +313,14 @@
         <option value="claude">Claude</option>
         <option value="deepseek">DeepSeek</option>
       </select>
+      <button id="chat-pdf-actions" class="btn ghost sm-btn">إجراءات PDF ▾</button>
       <button id="chat-settings" class="ghost-btn sm" title="إعدادات AI"><i class="ic" data-icon="settings"></i></button>
       <button id="chat-clear" class="ghost-btn sm" title="مسح المحادثة"><i class="ic" data-icon="trash-2"></i></button>
-      <button id="chat-close" class="ghost-btn sm" title="إغلاق"><i class="ic" data-icon="x"></i></button>
     </div>
+    <div id="chat-doc-label" class="chat-doc-label"></div>
     <div id="chat-messages" class="chat-messages"></div>
     <div class="chat-quick">
-      <button id="btn-live" class="quick-btn" title="تجريبي"><i class="ic" data-icon="mic"></i> درس صوتي</button>
+      <button id="btn-live" class="quick-btn"><i class="ic" data-icon="mic"></i> حصة صوتية مع AI</button>
       <button id="btn-translate-page" class="quick-btn">ترجمة الصفحة</button>
       <button id="btn-summarize-page" class="quick-btn">تلخيص الصفحة</button>
       <label class="attach-toggle"><input type="checkbox" id="chat-attach-img"> صورة الصفحة</label>
@@ -250,7 +332,54 @@
   </div>
 </div>
 
-<div id="live-banner" class="live-banner hidden"></div>
+<!-- ===== PDF actions menu (Windows: AIChatPanel «PDF actions ▾») ===== -->
+<div id="pdf-actions-menu" class="menu hidden">
+  <button class="menu-item" data-action="summarize-doc">تلخيص ملف PDF بالكامل</button>
+  <button class="menu-item" data-action="review-doc">مراجعة ملف PDF بالكامل</button>
+  <button class="menu-item" data-action="ask-page">اسأل عن الصفحة الحالية</button>
+  <button class="menu-item" data-action="ocr-page">قراءة النص والكتابة اليدوية في الصفحة</button>
+</div>
+
+<!-- ===== Live voice lesson sheet (Windows: LiveTutorDialog «حصة صوتية مع AI») ===== -->
+<div id="live-sheet" class="sheet hidden">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div class="scan-title">حصة صوتية مع AI</div>
+      <button id="live-close" class="ghost-btn sm" title="إغلاق"><i class="ic" data-icon="x"></i></button>
+    </div>
+    <div id="live-status" class="live-status">جاهز · ابدأ شرح الصفحة بالكامل. اضغط مع الاستمرار على زر المايك للسؤال عن أي حاجة في الصفحة.</div>
+    <div class="live-actions">
+      <button id="live-start" class="btn primary sm-btn">ابدأ شرح الصفحة بالكامل</button>
+      <button id="live-pause" class="btn ghost sm-btn" disabled>إيقاف الشرح مؤقتًا</button>
+      <button id="live-stop" class="btn ghost sm-btn" disabled>إنهاء المحادثة</button>
+    </div>
+    <button id="live-ptt" class="live-ptt" disabled><i class="ic" data-icon="mic"></i><span>اضغط مع الاستمرار للتحدث · اتركه للإرسال</span></button>
+    <div class="live-opts">
+      <label>صوت المدرّس
+        <select id="live-voice">
+          <option value="Orus">صوت رجالي · Orus</option>
+          <option value="Kore">صوت حريمي · Kore</option>
+        </select></label>
+      <label>لغة التحدث
+        <select id="live-dialect">
+          <option value="egyptian">مصري</option>
+          <option value="msa">فصحى</option>
+          <option value="auto">تلقائي · زي لغتي</option>
+        </select></label>
+      <label>وضع الجلسة
+        <select id="live-detail">
+          <option value="detailed">شرح تفصيلي</option>
+          <option value="brief">مراجعة سريعة</option>
+        </select></label>
+    </div>
+    <details class="live-teacher">
+      <summary>شخصية المدرّس والتعليمات الإضافية</summary>
+      <textarea id="live-teacher" rows="3" placeholder="اكتب أسلوب المدرّس والتعليمات الإضافية… مثال: كن صبورًا، استخدم أمثلة مصرية، واشرح الرموز ببطء."></textarea>
+      <div class="live-hint">تم الحفظ · يُطبّق في الحصة القادمة</div>
+    </details>
+    <div id="live-transcript" class="live-transcript"></div>
+  </div>
+</div>
 
 <!-- ===== Search sheet ===== -->
 <div id="search-sheet" class="sheet hidden">
@@ -271,14 +400,28 @@
   </div>
 </div>
 
-<!-- ===== Page thumbnails sheet ===== -->
-<div id="thumbs-sheet" class="sheet hidden">
-  <div class="sheet-card thumbs-card">
+<!-- ===== Page thumbnails rail (side-docked, iOS-style strip) ===== -->
+<div id="thumbs-rail" aria-hidden="true">
+  <div id="rail-list"></div>
+</div>
+
+<!-- ===== Page effects sheet (page themes + eye comfort) ===== -->
+<div id="pagefx-sheet" class="sheet hidden">
+  <div class="sheet-card">
     <div class="sheet-head">
-      <div class="scan-title">الصفحات</div>
-      <button id="thumbs-close" class="ghost-btn sm" title="إغلاق"><i class="ic" data-icon="x"></i></button>
+      <div class="scan-title">مظهر الصفحة</div>
+      <button id="pagefx-close" class="ghost-btn sm" title="إغلاق"><i class="ic" data-icon="x"></i></button>
     </div>
-    <div id="thumbs-list" class="thumbs-list"></div>
+    <div class="settings-body">
+      <div class="scan-title">ثيم الصفحة</div>
+      <select id="fx-theme-select" class="provider-select wide"></select>
+      <hr class="sep">
+      <div class="row space"><label for="fx-warmth">دفء الصفحة (راحة العين)</label><span id="fx-warmth-val" class="hint">0</span></div>
+      <input id="fx-warmth" class="fx-slider" type="range" min="0" max="100" value="0" dir="ltr">
+    </div>
+    <div class="sheet-foot">
+      <button id="pagefx-reset" class="btn ghost sm-btn">إعادة ضبط</button>
+    </div>
   </div>
 </div>
 
@@ -300,6 +443,34 @@
 </div>
 
 <!-- ===== AI settings sheet ===== -->
+<!-- ===== Account sheet ===== -->
+<div id="account-sheet" class="sheet hidden">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div class="scan-title">الحساب</div>
+      <button id="account-close" class="ghost-btn sm" title="إغلاق"><i class="ic" data-icon="x"></i></button>
+    </div>
+    <div class="settings-body">
+      <div id="account-signed-out">
+        <button id="btn-google-signin" class="btn google-btn">
+          <svg class="g-logo" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.92l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.27A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.27v-3.1H1.29a12 12 0 0 0 0 10.74l3.98-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44A11.98 11.98 0 0 0 12 0 12 12 0 0 0 1.29 6.63l3.98 3.1C6.22 6.88 8.87 4.77 12 4.77z"/></svg>
+          المتابعة بحساب Google
+        </button>
+      </div>
+      <div id="account-signed-in" class="hidden">
+        <div class="account-profile">
+          <img id="account-photo" class="account-photo" alt="" referrerpolicy="no-referrer">
+          <div class="account-meta">
+            <div id="account-name" class="account-name"></div>
+            <div id="account-email" class="account-email"></div>
+          </div>
+        </div>
+        <button id="btn-signout" class="btn ghost wide">تسجيل الخروج</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="settings-sheet" class="sheet hidden">
   <div class="sheet-card">
     <div class="sheet-head">
@@ -314,19 +485,14 @@
       </div>
       <hr class="sep">
       <div class="scan-title">المظهر</div>
-      <div class="row gap" id="theme-row">
-        <button class="btn ghost sm-btn" data-theme-val="dark"><i class="ic" data-icon="moon"></i> داكن</button>
-        <button class="btn ghost sm-btn" data-theme-val="light"><i class="ic" data-icon="sun"></i> فاتح</button>
-      </div>
-      <div class="accent-row" id="accent-row">
-        <button class="accent-dot" data-accent-val="indigo" style="--c:#4F46E5" title="نيلي"></button>
-        <button class="accent-dot" data-accent-val="blue" style="--c:#3B82F6" title="أزرق"></button>
-        <button class="accent-dot" data-accent-val="violet" style="--c:#9B6BFF" title="بنفسجي"></button>
-        <button class="accent-dot" data-accent-val="teal" style="--c:#14B8A6" title="تركواز"></button>
-        <button class="accent-dot" data-accent-val="green" style="--c:#22C55E" title="أخضر"></button>
-        <button class="accent-dot" data-accent-val="pink" style="--c:#EC4899" title="وردي"></button>
-        <button class="accent-dot" data-accent-val="orange" style="--c:#F97316" title="برتقالي"></button>
-      </div>
+      <select id="theme-select" class="provider-select wide">
+        <option value="dark">داكن</option>
+        <option value="midnight">منتصف الليل</option>
+        <option value="light">فاتح</option>
+        <option value="grass">عشبي</option>
+        <option value="pink">وردي</option>
+        <option value="orange">برتقالي</option>
+      </select>
       <hr class="sep">
       <div class="scan-title">مفاتيح الـ AI</div>
       <div class="hint">المفاتيح بتتخزن على موبايلك بس، مش بتتبعت لأي سيرفر غير سيرفر المزود نفسه وقت السؤال.</div>
@@ -338,6 +504,8 @@
       <input id="key-claude" type="password" dir="ltr" placeholder="sk-ant-..." autocomplete="off">
       <label>DeepSeek</label>
       <input id="key-deepseek" type="password" dir="ltr" placeholder="sk-..." autocomplete="off">
+    </div>
+    <div class="sheet-foot">
       <button id="settings-save" class="btn primary sm-btn">حفظ</button>
     </div>
   </div>
@@ -352,6 +520,8 @@
     </div>
     <div class="settings-body">
       <textarea id="text-editor-input" class="text-input" rows="4"></textarea>
+    </div>
+    <div class="sheet-foot">
       <button id="text-editor-save" class="btn primary sm-btn">حفظ</button>
     </div>
   </div>
@@ -363,6 +533,7 @@
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
 <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
 <script src="icons.js"></script>
+<script src="auth.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 <script src="scanner.js"></script>

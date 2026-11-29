@@ -201,7 +201,7 @@ const EngoSearch = (() => {
       $id('search-sheet').classList.remove('hidden');
       $id('search-input').focus();
     };
-    $id('search-close').onclick = () => $id('search-sheet').classList.add('hidden');
+    $id('search-close').onclick = () => window.engoDismissSheet('search-sheet');
     $id('search-tab-text').onclick = () => { mode = 'text'; syncTabs(); };
     $id('search-tab-ai').onclick = () => { mode = 'ai'; syncTabs(); };
     function syncTabs() {
