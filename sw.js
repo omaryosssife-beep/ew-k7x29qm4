@@ -1,5 +1,5 @@
 /* Engo Web — service worker: offline shell (protected core) */
-const VERSION = 'engo-v5';
+const VERSION = 'engo-v6';
 const CORE = [
   './',
   'index.html',

@@ -65,6 +65,7 @@ body {
 .home-footer { margin-top: auto; text-align: center; color: var(--text-dim); font-size: 12px; padding-top: 30px; }
 
 /* ===== Viewer ===== */
+.page-indicator { direction: ltr; unicode-bidi: isolate; }
 #viewer { position: relative; }
 #topbar {
   display: flex; align-items: center; gap: 8px;
@@ -72,7 +73,7 @@ body {
   background: rgba(14, 21, 38, .96); border-bottom: 1px solid #22305a;
   z-index: 10;
 }
-.doc-title { flex: 1; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-title { flex: 1; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
 .topbar-group { display: flex; align-items: center; gap: 6px; }
 .page-indicator { font-size: 13px; color: var(--text-dim); min-width: 52px; text-align: center; }
 .icon-btn {
@@ -86,7 +87,7 @@ body {
   padding: 12px 10px calc(80px + var(--sab));
   display: flex; flex-direction: column; align-items: center; gap: 14px;
 }
-.page-wrap { position: relative; box-shadow: 0 4px 22px rgba(0, 0, 0, .5); border-radius: 4px; overflow: hidden; background: #fff; line-height: 0; }
+.page-wrap { position: relative; flex-shrink: 0; box-shadow: 0 4px 22px rgba(0, 0, 0, .5); border-radius: 4px; overflow: hidden; background: #fff; line-height: 0; }
 .page-wrap canvas { display: block; }
 .annot-canvas { position: absolute; inset: 0; touch-action: none; }
 .annot-canvas.passive { pointer-events: none; }
