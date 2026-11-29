@@ -1,5 +1,5 @@
 /* Engo Web — service worker: offline shell (protected core) */
-const VERSION = 'engo-v8';
+const VERSION = 'engo-v9';
 const CORE = [
   './',
   'index.html',
@@ -12,7 +12,9 @@ const CORE = [
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-512-maskable.png',
   'icons/apple-touch-icon.png',
+  'icons/favicon.ico',
   'vendor/pdfjs/pdf.min.js',
   'vendor/pdfjs/pdf.worker.min.js',
   'vendor/jspdf/jspdf.umd.min.js',
