@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Engo</title>
-<meta name="theme-color" content="#0e1526">
+<meta name="theme-color" content="#0B0916">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,66 +14,149 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body data-theme="dark" data-accent="indigo">
+
+<div class="glow glow-a"></div>
+<div class="glow glow-b"></div>
 
 <!-- ===== Home ===== -->
 <section id="home" class="screen">
-  <header class="home-header">
-    <div class="wordmark">ENGO</div>
-    <div class="tagline">قارئ الـ PDF والمذاكرة — على موبايلك</div>
+  <header class="top">
+    <div class="brand">
+      <div class="logo-badge">E</div>
+      <div>
+        <div class="brand-name">ENGO</div>
+        <div class="brand-sub">قارئ الـ PDF والمذاكرة</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btn-home-account" class="ghost-btn" title="الحساب">👤</button>
+    </div>
   </header>
 
-  <div id="install-hint" class="install-hint hidden">
-    لتثبيت التطبيق: من Safari اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»
-  </div>
+  <main class="home-body">
+    <div id="install-hint" class="card hint-card hidden">
+      لتثبيت التطبيق: من Safari اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»
+    </div>
 
-  <button id="btn-open" class="primary-btn">فتح ملف PDF</button>
-  <input id="file-input" type="file" accept="application/pdf" hidden>
-  <button id="btn-scanner" class="ghost-btn scan-btn">📷 سكانر المستندات</button>
+    <div class="tab-page" id="page-library">
+      <button id="btn-open" class="btn primary big">📂 فتح ملف PDF أو صورة</button>
+      <button id="btn-scanner" class="hidden" aria-hidden="true"></button>
+      <input id="file-input" type="file" accept="application/pdf,image/*" hidden>
 
-  <h3 class="section-title">الملفات الأخيرة</h3>
-  <div id="tag-filter" class="tag-row hidden"></div>
-  <ul id="recent" class="recent-list"></ul>
-  <div id="recent-empty" class="empty-note">مفيش ملفات لسه — افتح أول PDF وهيفضل هنا حتى من غير نت</div>
+      <h3 class="section-title">الملفات الأخيرة</h3>
+      <div id="tag-filter" class="tag-row hidden"></div>
+      <ul id="recent" class="recent-list"></ul>
+      <div id="recent-empty" class="empty-note">مفيش ملفات لسه — افتح أول PDF وهيفضل هنا حتى من غير نت</div>
+    </div>
 
-  <h3 class="section-title">النسخ الاحتياطي</h3>
-  <div class="row">
-    <button id="btn-backup" class="ghost-btn">حفظ نسخة احتياطية</button>
-    <button id="btn-restore" class="ghost-btn">استعادة نسخة</button>
-  </div>
-  <input id="restore-input" type="file" accept="application/json" hidden>
-  <div class="hint">النسخة بتشمل ملفاتك وتعليقاتك. لو التطبيق اتمسح من الكاش، حمّله تاني واسترجع النسخة من هنا.</div>
+    <div class="tab-page hidden" id="page-backup">
+      <div class="card">
+        <div class="card-title">النسخ الاحتياطي</div>
+        <div class="card-text">النسخة بتشمل ملفاتك وتعليقاتك ووسومك وشاتاتك. لو التطبيق اتمسح من الكاش، حمّله تاني واسترجع النسخة من هنا.</div>
+        <div class="row gap">
+          <button id="btn-backup" class="btn primary">حفظ نسخة احتياطية</button>
+          <button id="btn-restore" class="btn ghost">استعادة نسخة</button>
+        </div>
+        <input id="restore-input" type="file" accept="application/json" hidden>
+      </div>
+      <div class="card">
+        <div class="card-title">عن التطبيق</div>
+        <div class="card-text">Engo Web — v7 · نسخة الموبايل من EngoPDFViewer. بياناتك على جهازك ومع نسختك الاحتياطية.</div>
+      </div>
+    </div>
+  </main>
 
-  <footer class="home-footer">Engo Web — v6</footer>
+  <nav class="tabbar" id="home-tabbar">
+    <button class="tab on" data-tab="library">
+      <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 3v18" stroke="currentColor" stroke-width="1.9"/></svg>
+      <span>الملفات</span>
+    </button>
+    <button class="tab" data-tab="scanner">
+      <svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="12" r="3.4" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>
+      <span>السكانر</span>
+    </button>
+    <button class="tab" data-tab="backup">
+      <svg viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 0-6.9 5.8A4.5 4.5 0 0 0 6.5 17.5h11a4 4 0 0 0 .8-7.9A7 7 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 11v7M9.5 15.5 12 18l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>النسخ</span>
+    </button>
+  </nav>
 </section>
 
 <!-- ===== Viewer ===== -->
 <section id="viewer" class="screen hidden">
   <div id="topbar">
-    <button id="btn-back" class="icon-btn" title="رجوع">→</button>
+    <button id="btn-back" class="ghost-btn" title="رجوع">→</button>
     <div id="doc-title" class="doc-title"></div>
     <div class="topbar-group">
-      <button id="btn-search" class="icon-btn" title="بحث">🔍</button>
-      <button id="btn-chat" class="icon-btn" title="شات AI">🤖</button>
-      <button id="btn-zoom-out" class="icon-btn" title="تصغير">−</button>
-      <span id="page-indicator" class="page-indicator"></span>
-      <button id="btn-zoom-in" class="icon-btn" title="تكبير">+</button>
+      <button id="btn-search" class="ghost-btn" title="بحث">🔍</button>
+      <button id="btn-chat" class="ghost-btn" title="شات AI">🤖</button>
+      <button id="btn-menu" class="ghost-btn" title="خيارات">⋯</button>
     </div>
+  </div>
+
+  <div id="navbar">
+    <button id="btn-zoom-out" class="ghost-btn sm" title="تصغير">−</button>
+    <button id="btn-prev" class="ghost-btn sm" title="السابق">▶</button>
+    <span id="page-indicator" class="page-indicator" title="اضغط لكتابة رقم صفحة"></span>
+    <input id="page-jump" class="page-jump hidden" type="tel" inputmode="numeric" dir="ltr">
+    <button id="btn-next" class="ghost-btn sm" title="التالي">◀</button>
+    <button id="btn-zoom-in" class="ghost-btn sm" title="تكبير">+</button>
+    <span class="nav-sep"></span>
+    <button id="btn-thumbs" class="ghost-btn sm" title="الصفحات">🗖</button>
+  </div>
+
+  <div id="viewer-menu" class="menu hidden">
+    <button id="menu-fit" class="menu-item">ملاءمة الصفحة للشاشة</button>
+    <button id="menu-rotate" class="menu-item">تدوير الصفحة ⟳</button>
+    <button id="menu-rotate-all" class="menu-item">تدوير كل الصفحات ⟳</button>
+    <button id="menu-theme" class="menu-item">سمة الصفحة (عادية/داكنة/سيبيا)</button>
+    <button id="menu-present" class="menu-item">وضع العرض</button>
+    <button id="menu-fullscreen" class="menu-item">ملء الشاشة</button>
+    <button id="menu-export" class="menu-item">تنزيل PDF بالتعليقات</button>
   </div>
 
   <div id="pages"></div>
 
+  <button id="present-exit" class="btn ghost hidden">إنهاء العرض ✕</button>
+
+  <div id="sel-bar" class="hidden">
+    <button id="sel-edit" class="btn ghost sm-btn">تحرير ✏️</button>
+    <button id="sel-del" class="btn ghost sm-btn">حذف 🗑</button>
+  </div>
+
   <div id="toolsbar">
-    <button class="tool-btn active" data-tool="select" title="تصفح">✋</button>
-    <button class="tool-btn" data-tool="highlight" title="تظليل">🖍</button>
+    <button class="tool-btn active" data-tool="select" title="تحديد وتصفح">✋</button>
     <button class="tool-btn" data-tool="pen" title="قلم">✒</button>
+    <button class="tool-btn" data-tool="highlight" title="تظليل">🖍</button>
+    <button id="btn-shape-tool" class="tool-btn" data-tool="shape" title="أشكال">▭</button>
+    <button class="tool-btn" data-tool="text" title="نص">📝</button>
+    <button class="tool-btn" data-tool="note" title="ملاحظة">🗒</button>
+    <button class="tool-btn" data-tool="eraser" title="مسح تعليق">🧽</button>
     <span class="tool-sep"></span>
+    <button class="color-btn active" data-color="#40c4ff" style="--c:#40c4ff"></button>
     <button class="color-btn" data-color="#ff5252" style="--c:#ff5252"></button>
     <button class="color-btn" data-color="#ffd740" style="--c:#ffd740"></button>
-    <button class="color-btn" data-color="#40c4ff" style="--c:#40c4ff"></button>
+    <button class="color-btn" data-color="#69f0ae" style="--c:#69f0ae"></button>
+    <button class="color-btn" data-color="#e040fb" style="--c:#e040fb"></button>
+    <button class="color-btn" data-color="#ffffff" style="--c:#ffffff"></button>
+    <button id="btn-size-tool" class="tool-btn" title="سماكة الخط">M</button>
     <span class="tool-sep"></span>
-    <button id="btn-undo" class="icon-btn" title="تراجع">↩</button>
-    <button id="btn-clear-page" class="icon-btn" title="مسح تعليقات الصفحة">🗑</button>
+    <button id="btn-undo" class="tool-btn dim" title="تراجع">↩</button>
+    <button id="btn-redo" class="tool-btn dim" title="إعادة">↪</button>
+    <button id="btn-clear-page" class="tool-btn" title="مسح تعليقات الصفحة">🗑</button>
+  </div>
+
+  <div id="shape-pop" class="pop hidden">
+    <button data-shape="line">／ خط</button>
+    <button data-shape="arrow">➶ سهم</button>
+    <button data-shape="rect">▭ مستطيل</button>
+    <button data-shape="ellipse">◯ دائرة</button>
+  </div>
+  <div id="size-pop" class="pop hidden">
+    <button data-size="2">S رفيع</button>
+    <button data-size="3" class="active">M وسط</button>
+    <button data-size="5">L سميك</button>
   </div>
 </section>
 
@@ -81,25 +164,25 @@
 <section id="scanner" class="screen hidden">
   <div id="scan-camera" class="scan-view">
     <div class="scan-top">
-      <button id="scan-close" class="icon-btn" title="إغلاق">✕</button>
+      <button id="scan-close" class="ghost-btn" title="إغلاق">✕</button>
       <div class="scan-title">سكانر المستندات</div>
       <span id="scan-count" class="scan-count"></span>
     </div>
     <div class="cam-stage">
       <video id="scan-video" playsinline autoplay muted></video>
-      <button id="scan-cam-fallback" class="ghost-btn hidden">الكاميرا مش متاحة — اختار صورة من المعرض</button>
+      <button id="scan-cam-fallback" class="btn ghost hidden">الكاميرا مش متاحة — اختار صورة من المعرض</button>
     </div>
     <input id="scan-file" type="file" accept="image/*" capture="environment" hidden>
     <div id="scan-thumbs" class="thumbs"></div>
     <div class="scan-bottom">
-      <button id="btn-scan-done" class="ghost-btn">حفظ PDF</button>
+      <button id="btn-scan-done" class="btn ghost">حفظ PDF</button>
       <button id="btn-capture" class="capture-btn" title="تصوير"></button>
     </div>
   </div>
 
   <div id="scan-crop" class="scan-view hidden">
     <div class="scan-top">
-      <button id="scan-close2" class="icon-btn" title="إغلاق">✕</button>
+      <button id="scan-close2" class="ghost-btn" title="إغلاق">✕</button>
       <div class="scan-title">حدد زوايا الصفحة</div>
       <span></span>
     </div>
@@ -112,14 +195,14 @@
       <div class="corner" id="corner-3"></div>
     </div>
     <div class="scan-bottom">
-      <button id="btn-crop-retake" class="ghost-btn">إعادة التصوير</button>
-      <button id="btn-crop-ok" class="primary-btn small">اعتماد القص</button>
+      <button id="btn-crop-retake" class="btn ghost">إعادة التصوير</button>
+      <button id="btn-crop-ok" class="btn primary sm-btn">اعتماد القص</button>
     </div>
   </div>
 
   <div id="scan-filter" class="scan-view hidden">
     <div class="scan-top">
-      <button id="scan-close3" class="icon-btn" title="إغلاق">✕</button>
+      <button id="scan-close3" class="ghost-btn" title="إغلاق">✕</button>
       <div class="scan-title">اختار الفلتر</div>
       <span></span>
     </div>
@@ -130,12 +213,12 @@
       <button class="filter-btn" data-filter="original">الأصلية</button>
     </div>
     <div class="scan-bottom">
-      <button id="btn-add-page" class="primary-btn small">إضافة الصفحة</button>
+      <button id="btn-add-page" class="btn primary sm-btn">إضافة الصفحة</button>
     </div>
   </div>
 </section>
 
-<!-- ===== AI chat sheet ===== -->
+<!-- ===== Chat sheet ===== -->
 <div id="chat-sheet" class="sheet hidden">
   <div class="sheet-card">
     <div class="sheet-head">
@@ -145,9 +228,9 @@
         <option value="claude">Claude</option>
         <option value="deepseek">DeepSeek</option>
       </select>
-      <button id="chat-settings" class="icon-btn" title="إعدادات AI">⚙</button>
-      <button id="chat-clear" class="icon-btn" title="مسح المحادثة">🗑</button>
-      <button id="chat-close" class="icon-btn" title="إغلاق">✕</button>
+      <button id="chat-settings" class="ghost-btn sm" title="إعدادات AI">⚙</button>
+      <button id="chat-clear" class="ghost-btn sm" title="مسح المحادثة">🗑</button>
+      <button id="chat-close" class="ghost-btn sm" title="إغلاق">✕</button>
     </div>
     <div id="chat-messages" class="chat-messages"></div>
     <div class="chat-quick">
@@ -170,13 +253,28 @@
   <div class="sheet-card">
     <div class="sheet-head">
       <div class="scan-title">بحث في المستند</div>
-      <button id="search-close" class="icon-btn" title="إغلاق">✕</button>
+      <button id="search-close" class="ghost-btn sm" title="إغلاق">✕</button>
+    </div>
+    <div class="search-tabs">
+      <button id="search-tab-text" class="search-tab active">بحث نصي</button>
+      <button id="search-tab-ai" class="search-tab">بالذكاء الاصطناعي (للمسح الضوئي)</button>
     </div>
     <div class="chat-input-row" style="padding-top:12px">
-      <input id="search-input" type="search" placeholder="كلمة أو جملة..." style="flex:1;background:var(--bg-soft);color:var(--text);border:1px solid #2b3a63;border-radius:12px;padding:10px 12px;font-family:inherit;font-size:14.5px">
+      <input id="search-input" type="search" placeholder="كلمة أو جملة..." class="text-input">
       <button id="search-go" class="send-btn" style="transform:none">🔍</button>
     </div>
     <div id="search-results" class="search-results"></div>
+  </div>
+</div>
+
+<!-- ===== Page thumbnails sheet ===== -->
+<div id="thumbs-sheet" class="sheet hidden">
+  <div class="sheet-card thumbs-card">
+    <div class="sheet-head">
+      <div class="scan-title">الصفحات</div>
+      <button id="thumbs-close" class="ghost-btn sm" title="إغلاق">✕</button>
+    </div>
+    <div id="thumbs-list" class="thumbs-list"></div>
   </div>
 </div>
 
@@ -185,12 +283,12 @@
   <div class="sheet-card">
     <div class="sheet-head">
       <div class="scan-title">وسوم الملف</div>
-      <button id="tag-picker-close" class="icon-btn" title="إغلاق">✕</button>
+      <button id="tag-picker-close" class="ghost-btn sm" title="إغلاق">✕</button>
     </div>
     <div class="settings-body">
       <div id="tag-picker-list" class="tag-row"></div>
       <div class="chat-input-row" style="padding:8px 0 0">
-        <input id="new-tag-name" type="text" placeholder="وسم جديد..." style="flex:1;background:var(--bg-soft);color:var(--text);border:1px solid #2b3a63;border-radius:12px;padding:10px 12px;font-family:inherit;font-size:14px">
+        <input id="new-tag-name" type="text" placeholder="وسم جديد..." class="text-input">
         <button id="btn-new-tag" class="quick-btn">إضافة</button>
       </div>
     </div>
@@ -202,7 +300,7 @@
   <div class="sheet-card">
     <div class="sheet-head">
       <div class="scan-title">مفاتيح الـ AI</div>
-      <button id="settings-close" class="icon-btn" title="إغلاق">✕</button>
+      <button id="settings-close" class="ghost-btn sm" title="إغلاق">✕</button>
     </div>
     <div class="settings-body">
       <div class="hint">المفاتيح بتتخزن على موبايلك بس، مش بتتبعت لأي سيرفر غير سيرفر المزود نفسه وقت السؤال.</div>
@@ -214,7 +312,21 @@
       <input id="key-claude" type="password" dir="ltr" placeholder="sk-ant-..." autocomplete="off">
       <label>DeepSeek</label>
       <input id="key-deepseek" type="password" dir="ltr" placeholder="sk-..." autocomplete="off">
-      <button id="settings-save" class="primary-btn small">حفظ</button>
+      <button id="settings-save" class="btn primary sm-btn">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Generic text editor sheet ===== -->
+<div id="text-editor" class="sheet hidden">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <div class="scan-title" id="text-editor-title">نص</div>
+      <button id="text-editor-cancel" class="ghost-btn sm" title="إلغاء">✕</button>
+    </div>
+    <div class="settings-body">
+      <textarea id="text-editor-input" class="text-input" rows="4"></textarea>
+      <button id="text-editor-save" class="btn primary sm-btn">حفظ</button>
     </div>
   </div>
 </div>

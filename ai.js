@@ -243,5 +243,6 @@ const EngoAI = (() => {
   }
 
   window.addEventListener('DOMContentLoaded', init);
-  return {};
+  return { call: callProvider };
 })();
+window.engoAI = EngoAI;

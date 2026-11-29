@@ -35,12 +35,75 @@ const EngoSearch = (() => {
 
   /* ---------- search sheet ---------- */
   let searching = false;
+  let mode = 'text'; // 'text' | 'ai'
+
+  const AI_SYS = 'You are a document search assistant. You receive one scanned page image and a query. ' +
+    'If the page contains anything matching the query (text, handwriting, equations, diagrams), ' +
+    'answer ONLY compact JSON like {"match":true,"note":"سبب قصير بالعربي"}. Otherwise answer {"match":false}.';
+
+  function parseAiAnswer(s) {
+    const m = (s || '').match(/\{[\s\S]*\}/);
+    if (!m) return { match: false };
+    try { return JSON.parse(m[0]); } catch (e) { return { match: false }; }
+  }
+
+  async function runAiSearch(q) {
+    const box = $id('search-results');
+    const pages = window.engoPageCount();
+    const hits = [];
+    for (let p = 1; p <= pages; p++) {
+      box.innerHTML = `<div class="chat-empty">الـ AI بيفحص صفحة ${p} من ${pages}… (${hits.length} نتيجة)</div>`;
+      try {
+        const img = await window.engoPageImage(p);
+        const ans = await window.engoAI.call('gemini',
+          `الصفحة ${p}. الاستعلام: ${q}`, img, AI_SYS);
+        const j = parseAiAnswer(ans);
+        if (j.match) hits.push({ page: p, snippet: j.note || 'موجود في الصفحة دي' });
+      } catch (e) {
+        searching = false;
+        box.innerHTML = `<div class="chat-empty">${(e && e.message) || 'خطأ في الـ AI'}</div>`;
+        return;
+      }
+    }
+    renderHits(hits, 'الـ AI لقى');
+  }
+
+  function renderHits(hits, verb) {
+    const box = $id('search-results');
+    box.innerHTML = '';
+    if (!hits.length) {
+      box.innerHTML = '<div class="chat-empty">مفيش نتايج — جرب كلمة تانية</div>';
+      return;
+    }
+    const head = document.createElement('div');
+    head.className = 'search-count';
+    head.textContent = verb + ' ' + hits.length + ' نتيجة';
+    box.appendChild(head);
+    for (const h of hits) {
+      const d = document.createElement('div');
+      d.className = 'search-hit';
+      d.innerHTML = `<span class="hit-page">ص ${h.page}</span><span class="hit-text"></span>`;
+      d.querySelector('.hit-text').textContent = h.snippet;
+      d.onclick = () => {
+        window.engoScrollToPage(h.page);
+        $id('search-sheet').classList.add('hidden');
+      };
+      box.appendChild(d);
+    }
+  }
+
   async function runSearch() {
     const q = $id('search-input').value.trim();
     const box = $id('search-results');
     if (!q || searching) return;
     const doc = window.engoCurrentDoc();
     if (!doc) { window.engoToast('افتح ملف الأول'); return; }
+    if (mode === 'ai') {
+      searching = true;
+      await runAiSearch(q);
+      searching = false;
+      return;
+    }
     searching = true;
     box.innerHTML = '<div class="chat-empty">بدور…</div>';
     const nq = normalize(q);
@@ -57,26 +120,7 @@ const EngoSearch = (() => {
       if (p % 20 === 0) box.innerHTML = `<div class="chat-empty">بدور… وصلت لصفحة ${p}</div>`;
     }
     searching = false;
-    box.innerHTML = '';
-    if (!hits.length) {
-      box.innerHTML = '<div class="chat-empty">مفيش نتايج — جرب كلمة تانية</div>';
-      return;
-    }
-    const head = document.createElement('div');
-    head.className = 'search-count';
-    head.textContent = hits.length + ' نتيجة' + (hits.length >= 200 ? ' (أول 200)' : '');
-    box.appendChild(head);
-    for (const h of hits) {
-      const d = document.createElement('div');
-      d.className = 'search-hit';
-      d.innerHTML = `<span class="hit-page">ص ${h.page}</span><span class="hit-text"></span>`;
-      d.querySelector('.hit-text').textContent = h.snippet;
-      d.onclick = () => {
-        window.engoScrollToPage(h.page);
-        $id('search-sheet').classList.add('hidden');
-      };
-      box.appendChild(d);
-    }
+    renderHits(hits.slice(0, 200), 'اتلقت');
   }
 
   /* ---------- tags ---------- */
@@ -158,6 +202,13 @@ const EngoSearch = (() => {
       $id('search-input').focus();
     };
     $id('search-close').onclick = () => $id('search-sheet').classList.add('hidden');
+    $id('search-tab-text').onclick = () => { mode = 'text'; syncTabs(); };
+    $id('search-tab-ai').onclick = () => { mode = 'ai'; syncTabs(); };
+    function syncTabs() {
+      $id('search-tab-text').classList.toggle('active', mode === 'text');
+      $id('search-tab-ai').classList.toggle('active', mode === 'ai');
+      $id('search-input').placeholder = mode === 'ai' ? 'اسأل عن أي حاجة في المستند (حتى handwriting)...' : 'كلمة أو جملة...';
+    }
     $id('search-go').onclick = runSearch;
     $id('search-input').addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); runSearch(); }
