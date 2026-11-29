@@ -1068,6 +1068,44 @@ document.querySelectorAll('#home-tabbar .tab').forEach(t => t.onclick = () => {
 });
 $('#btn-home-account').onclick = () => toast('تسجيل الدخول بالحساب جاي في التحديث الجاي');
 
+/* ---------------- appearance: theme + accent ---------------- */
+function applyAppearance() {
+  const t = localStorage.getItem('engo-theme') || 'dark';
+  const a = localStorage.getItem('engo-accent') || 'indigo';
+  document.body.dataset.theme = t;
+  document.body.dataset.accent = a;
+  document.querySelectorAll('[data-theme-val]').forEach(b => b.classList.toggle('active', b.dataset.themeVal === t));
+  document.querySelectorAll('[data-accent-val]').forEach(b => b.classList.toggle('active', b.dataset.accentVal === a));
+}
+document.querySelectorAll('[data-theme-val]').forEach(b => b.onclick = () => { localStorage.setItem('engo-theme', b.dataset.themeVal); applyAppearance(); });
+document.querySelectorAll('[data-accent-val]').forEach(b => b.onclick = () => { localStorage.setItem('engo-accent', b.dataset.accentVal); applyAppearance(); });
+applyAppearance();
+$('#btn-home-settings').onclick = () => $('#settings-sheet').classList.remove('hidden');
+
+/* ---------------- merge PDFs (desktop parity: pdf_merge) ---------------- */
+$('#btn-merge').onclick = () => $('#merge-input').click();
+$('#merge-input').onchange = async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length < 2) { toast('اختار ملفين PDF أو أكتر'); return; }
+  try {
+    toast('بدمج الملفات…');
+    const out = await PDFLib.PDFDocument.create();
+    for (const f of files) {
+      const src = await PDFLib.PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true });
+      const pages = await out.copyPages(src, src.getPageIndices());
+      pages.forEach(pg => out.addPage(pg));
+    }
+    const bytes = await out.save();
+    const merged = new File([bytes], 'دمج-' + files[0].name, { type: 'application/pdf' });
+    await pickFile(merged);
+    toast('الدمج خلص ✓');
+  } catch (err) {
+    console.error(err);
+    toast('فشل الدمج: ' + ((err && err.message) || err));
+  }
+};
+
 /* ---------------- events ---------------- */
 $('#btn-open').onclick = () => $('#file-input').click();
 $('#file-input').onchange = e => { pickFile(e.target.files[0]); e.target.value = ''; };

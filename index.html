@@ -30,6 +30,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button id="btn-home-settings" class="ghost-btn" title="الإعدادات">⚙</button>
       <button id="btn-home-account" class="ghost-btn" title="الحساب">👤</button>
     </div>
   </header>
@@ -41,6 +42,8 @@
 
     <div class="tab-page" id="page-library">
       <button id="btn-open" class="btn primary big">📂 فتح ملف PDF أو صورة</button>
+      <button id="btn-merge" class="btn ghost big">🔗 دمج ملفات PDF</button>
+      <input id="merge-input" type="file" accept="application/pdf" multiple hidden>
       <button id="btn-scanner" class="hidden" aria-hidden="true"></button>
       <input id="file-input" type="file" accept="application/pdf,image/*" hidden>
 
@@ -312,7 +315,22 @@
       <input id="key-claude" type="password" dir="ltr" placeholder="sk-ant-..." autocomplete="off">
       <label>DeepSeek</label>
       <input id="key-deepseek" type="password" dir="ltr" placeholder="sk-..." autocomplete="off">
-      <button id="settings-save" class="btn primary sm-btn">حفظ</button>
+      <hr class="sep">
+      <div class="scan-title">المظهر</div>
+      <div class="row gap" id="theme-row">
+        <button class="btn ghost sm-btn" data-theme-val="dark">🌙 داكن</button>
+        <button class="btn ghost sm-btn" data-theme-val="light">☀ فاتح</button>
+      </div>
+      <div class="accent-row" id="accent-row">
+        <button class="accent-dot" data-accent-val="indigo" style="--c:#4F46E5" title="نيلي"></button>
+        <button class="accent-dot" data-accent-val="blue" style="--c:#3B82F6" title="أزرق"></button>
+        <button class="accent-dot" data-accent-val="violet" style="--c:#9B6BFF" title="بنفسجي"></button>
+        <button class="accent-dot" data-accent-val="teal" style="--c:#14B8A6" title="تركواز"></button>
+        <button class="accent-dot" data-accent-val="green" style="--c:#22C55E" title="أخضر"></button>
+        <button class="accent-dot" data-accent-val="pink" style="--c:#EC4899" title="وردي"></button>
+        <button class="accent-dot" data-accent-val="orange" style="--c:#F97316" title="برتقالي"></button>
+      </div>
+            <button id="settings-save" class="btn primary sm-btn">حفظ</button>
     </div>
   </div>
 </div>
@@ -335,6 +353,7 @@
 
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
+<script src="vendor/pdf-lib/pdf-lib.min.js"></script>
 <script src="app.js"></script>
 <script src="scanner.js"></script>
 <script src="ai.js"></script>

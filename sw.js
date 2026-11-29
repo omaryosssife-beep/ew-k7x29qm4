@@ -1,5 +1,5 @@
 /* Engo Web — service worker: offline shell (protected core) */
-const VERSION = 'engo-v7';
+const VERSION = 'engo-v8';
 const CORE = [
   './',
   'index.html',
@@ -15,7 +15,8 @@ const CORE = [
   'icons/apple-touch-icon.png',
   'vendor/pdfjs/pdf.min.js',
   'vendor/pdfjs/pdf.worker.min.js',
-  'vendor/jspdf/jspdf.umd.min.js'
+  'vendor/jspdf/jspdf.umd.min.js',
+  'vendor/pdf-lib/pdf-lib.min.js'
 ];
 
 self.addEventListener('install', e => {
