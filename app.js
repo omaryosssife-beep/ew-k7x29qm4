@@ -97,11 +97,11 @@ async function refreshRecent() {
   $('#recent-empty').classList.toggle('hidden', docs.length > 0);
   for (const d of docs.slice(0, 40)) {
     const li = document.createElement('li');
-    li.innerHTML = `<span class="doc-icon">📄</span>
+    li.innerHTML = `<span class="doc-icon">${window.engoIcon('file-text')}</span>
       <div class="doc-meta"><div class="doc-name"></div><div class="doc-date">${fmtDate(d.lastOpened || d.added)} <span class="doc-tags"></span></div></div>
-      <button class="doc-rename" title="إعادة تسمية">✏️</button>
-      <button class="doc-tag" title="وسوم">🏷</button>
-      <button class="doc-del" title="حذف">✕</button>`;
+      <button class="doc-rename" title="إعادة تسمية">${window.engoIcon('pencil')}</button>
+      <button class="doc-tag" title="وسوم">${window.engoIcon('tag')}</button>
+      <button class="doc-del" title="حذف">${window.engoIcon('x')}</button>`;
     li.querySelector('.doc-name').textContent = d.name;
     li.querySelector('.doc-meta').onclick = () => openDoc(d.id);
     li.querySelector('.doc-rename').onclick = e => {
@@ -770,7 +770,8 @@ $('#btn-shape-tool').onclick = e => {
 };
 document.querySelectorAll('#shape-pop button').forEach(b => b.onclick = () => {
   shapeKind = b.dataset.shape;
-  $('#btn-shape-tool').textContent = b.textContent;
+  const icv = b.querySelector('svg');
+  $('#btn-shape-tool').innerHTML = '<i class="ic">' + (icv ? icv.outerHTML : window.engoIcon('shapes')) + '</i>';
   closePopovers();
   setTool('shape');
 });
@@ -780,7 +781,7 @@ $('#btn-size-tool').onclick = e => {
 };
 document.querySelectorAll('#size-pop button').forEach(b => b.onclick = () => {
   penSize = +b.dataset.size;
-  $('#btn-size-tool').textContent = b.textContent;
+  $('#btn-size-tool').textContent = b.dataset.size === '2' ? 'S' : b.dataset.size === '5' ? 'L' : 'M';
   document.querySelectorAll('#size-pop button').forEach(x => x.classList.toggle('active', x === b));
   closePopovers();
 });
@@ -844,7 +845,7 @@ async function setZoom(z) {
 const rezoom = d => setZoom(zoom + d);
 
 function updateFitLabel() {
-  $('#menu-fit').textContent = fitMode === 'width' ? 'ملاءمة الصفحة للشاشة' : 'ملاءمة العرض';
+  $('#menu-fit').innerHTML = '<i class="ic">' + window.engoIcon('maximize') + '</i> ' + (fitMode === 'width' ? 'ملاءمة الصفحة للشاشة' : 'ملاءمة العرض');
 }
 async function applyFit() {
   baseScales = {};

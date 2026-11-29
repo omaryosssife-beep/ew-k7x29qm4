@@ -457,3 +457,17 @@ hr.sep { border: none; border-top: 1px solid var(--stroke); margin: 14px 0; }
 /* language switching */
 [data-lang-val].active { border-color: var(--accent-2); color: var(--accent-ink); }
 [dir="ltr"] #btn-back, [dir="ltr"] #btn-prev, [dir="ltr"] #btn-next { transform: scaleX(-1); }
+
+/* vendored svg icons (Lucide) */
+.ic { display: inline-flex; align-items: center; justify-content: center; width: 1.15em; height: 1.15em; flex: 0 0 auto; vertical-align: -0.22em; }
+.ic svg { width: 100%; height: 100%; }
+.tool-btn .ic, .ghost-btn .ic { width: 20px; height: 20px; vertical-align: 0; }
+.ghost-btn.sm .ic { width: 17px; height: 17px; }
+.btn.big .ic { width: 20px; height: 20px; }
+.sm-btn .ic, .quick-btn .ic { width: 15px; height: 15px; }
+.menu-item .ic { width: 17px; height: 17px; margin-inline-end: 8px; vertical-align: -0.25em; }
+.send-btn .ic { width: 18px; height: 18px; }
+.doc-icon .ic, .doc-icon svg { width: 20px; height: 20px; }
+.doc-rename svg, .doc-tag svg, .doc-del svg { width: 15px; height: 15px; }
+.tool-btn, .ghost-btn, .send-btn { display: inline-flex; align-items: center; justify-content: center; }
+#shape-pop button .ic, #size-pop button .ic { width: 15px; height: 15px; margin-inline-end: 6px; }
