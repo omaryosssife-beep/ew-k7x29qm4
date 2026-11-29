@@ -66,7 +66,7 @@
       </div>
       <div class="card">
         <div class="card-title">عن التطبيق</div>
-        <div class="card-text">Engo Web — v7 · نسخة الموبايل من EngoPDFViewer. بياناتك على جهازك ومع نسختك الاحتياطية.</div>
+        <div class="card-text">Engo Web — v10 · نسخة الموبايل من EngoPDFViewer. بياناتك على جهازك ومع نسختك الاحتياطية.</div>
       </div>
     </div>
   </main>
@@ -317,6 +317,11 @@
       <label>DeepSeek</label>
       <input id="key-deepseek" type="password" dir="ltr" placeholder="sk-..." autocomplete="off">
       <hr class="sep">
+      <div class="scan-title">اللغة</div>
+      <div class="row gap" id="lang-row">
+        <button class="btn ghost sm-btn" data-lang-val="ar">العربية</button>
+        <button class="btn ghost sm-btn" data-lang-val="en">English</button>
+      </div>
       <div class="scan-title">المظهر</div>
       <div class="row gap" id="theme-row">
         <button class="btn ghost sm-btn" data-theme-val="dark">🌙 داكن</button>
@@ -355,6 +360,7 @@
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
 <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 <script src="scanner.js"></script>
 <script src="ai.js"></script>

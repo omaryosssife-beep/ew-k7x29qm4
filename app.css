@@ -453,3 +453,7 @@ body.present #pages { padding-bottom: 12px; }
 .accent-dot.active { border-color: #fff; transform: scale(1.15); }
 [data-theme-val].active { border-color: var(--accent-2); color: var(--accent-ink); }
 hr.sep { border: none; border-top: 1px solid var(--stroke); margin: 14px 0; }
+
+/* language switching */
+[data-lang-val].active { border-color: var(--accent-2); color: var(--accent-ink); }
+[dir="ltr"] #btn-back, [dir="ltr"] #btn-prev, [dir="ltr"] #btn-next { transform: scaleX(-1); }

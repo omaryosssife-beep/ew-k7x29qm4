@@ -1081,6 +1081,7 @@ document.querySelectorAll('[data-theme-val]').forEach(b => b.onclick = () => { l
 document.querySelectorAll('[data-accent-val]').forEach(b => b.onclick = () => { localStorage.setItem('engo-accent', b.dataset.accentVal); applyAppearance(); });
 applyAppearance();
 $('#btn-home-settings').onclick = () => $('#settings-sheet').classList.remove('hidden');
+document.querySelectorAll('[data-lang-val]').forEach(b => b.onclick = () => window.engoI18n.setLang(b.dataset.langVal));
 
 /* ---------------- merge PDFs (desktop parity: pdf_merge) ---------------- */
 $('#btn-merge').onclick = () => $('#merge-input').click();

@@ -1,9 +1,10 @@
 /* Engo Web — service worker: offline shell (protected core) */
-const VERSION = 'engo-v9';
+const VERSION = 'engo-v10';
 const CORE = [
   './',
   'index.html',
   'app.css',
+  'i18n.js',
   'app.js',
   'scanner.js',
   'ai.js',
