@@ -117,7 +117,7 @@ const EngoAI = (() => {
     $id('chat-doc-label').textContent = 'سياق PDF · ' + (window.engoCurrentDoc().name || '');
     $id('chat-sheet').classList.remove('hidden');
   }
-  function closeChat() { $id('chat-sheet').classList.add('hidden'); }
+  function closeChat() { stopVoiceInput(false); stopAudio(); $id('chat-sheet').classList.add('hidden'); }
 
   function renderChat() {
     const box = $id('chat-messages');
@@ -233,12 +233,98 @@ const EngoAI = (() => {
     window.engoToast('اتحفظت الإعدادات');
   }
 
+
+  /* ---------- chat voice tools (Windows: start_voice_input / speak_latest_answer / stop_audio) ---------- */
+  let recog = null, recogBase = '', recogFinal = '';
+
+  function voiceBtn() { return $id('chat-voice'); }
+
+  function stopVoiceInput(finish) {
+    if (!recog) return;
+    const r = recog; recog = null;
+    if (finish) {
+      voiceBtn().classList.remove('recording');
+      voiceBtn().classList.add('transcribing');
+      voiceBtn().disabled = true;
+    }
+    try { r.stop(); } catch (e) {}
+    if (!finish) resetVoiceBtn();
+  }
+  function resetVoiceBtn() {
+    const b = voiceBtn();
+    b.classList.remove('recording', 'transcribing');
+    b.disabled = false;
+  }
+  function startVoiceInput() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { window.engoToast('الإدخال الصوتي مش مدعوم في المتصفح ده'); return; }
+    if (!window.engoCurrentDoc()) { window.engoToast('افتح ملف الأول'); return; }
+    if (recog) { stopVoiceInput(true); window.engoToast('بوقف التسجيل · الكلام هيفضل في خانة المحادثة'); return; }
+    const input = $id('chat-input');
+    recogBase = input.value.trim(); recogFinal = '';
+    const r = new SR();
+    recog = r;
+    r.lang = 'ar-EG';
+    r.continuous = true;
+    r.interimResults = true;
+    r.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) recogFinal += res[0].transcript + ' ';
+        else interim += res[0].transcript;
+      }
+      const joined = [recogBase, (recogFinal + interim).trim()].filter(Boolean).join(' ');
+      if (input.value !== joined) { input.value = joined; input.scrollTop = input.scrollHeight; }
+    };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') window.engoToast('الميكروفون مرفوض — اسمح بالميكروفون الأول');
+      else if (e.error !== 'aborted') window.engoToast('مشكلة في التعرف على الصوت: ' + e.error);
+      resetVoiceBtn(); recog = null;
+    };
+    r.onend = () => {
+      // final words stay in the composer; user presses Send (same as Windows)
+      if (recog === r) recog = null;
+      const joined = [recogBase, recogFinal.trim()].filter(Boolean).join(' ');
+      if (joined && input.value !== joined) input.value = joined;
+      resetVoiceBtn();
+    };
+    try {
+      r.start();
+      voiceBtn().classList.add('recording');
+      window.engoToast('بدأ الإدخال الصوتي · الكلام بيتكتب في خانة المحادثة، واضغط إرسال لما تخلص');
+    } catch (e) { recog = null; resetVoiceBtn(); }
+  }
+
+  function latestAiAnswer() {
+    for (let i = history.length - 1; i >= 0; i--) {
+      if (history[i].role === 'ai' && history[i].text.trim()) return history[i].text;
+    }
+    return '';
+  }
+  function speakLatestAnswer() {
+    const text = latestAiAnswer();
+    if (!text) { window.engoToast('مفيش إجابة من الـ AI لسه'); return; }
+    if (!('speechSynthesis' in window)) { window.engoToast('القراءة الصوتية مش مدعومة في المتصفح ده'); return; }
+    window.speechSynthesis.cancel();
+    const plain = text.replace(/[#*_`>\-]/g, ' ').replace(/\s+/g, ' ').trim();
+    const u = new SpeechSynthesisUtterance(plain);
+    u.lang = /[\u0600-\u06FF]/.test(plain) ? 'ar-EG' : 'en-US';
+    window.speechSynthesis.speak(u);
+  }
+  function stopAudio() {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
   function init() {
     $id('btn-chat').onclick = () => {
       if (window.engoCurrentDoc()) openChat();
       else window.engoToast('افتح ملف الأول');
     };
     $id('chat-close').onclick = closeChat;
+    $id('chat-voice').onclick = startVoiceInput;
+    $id('chat-read').onclick = speakLatestAnswer;
+    $id('chat-stop-audio').onclick = stopAudio;
     $id('chat-send').onclick = () => {
       const q = $id('chat-input').value.trim();
       if (!q) return;

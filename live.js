@@ -18,15 +18,62 @@ const EngoLive = (() => {
     parameters: {
       type: 'OBJECT',
       properties: {
-        page: { type: 'INTEGER', description: 'One-based page number within the PDF.' },
+        source: { type: 'STRING', enum: ['primary', 'supplementary'], description: 'Which displayed PDF page to focus. Use supplementary when the target is on the companion document.' },
+        page: { type: 'INTEGER', description: 'One-based page number within the chosen source PDF.' },
         box: { type: 'ARRAY', items: { type: 'NUMBER' }, description: 'Normalized [x,y,width,height] rectangle, each value from 0 to 1.' },
         label: { type: 'STRING', description: 'Short description of the exact content in the region, preferably the actual wording or specific item name.' },
         kind: { type: 'STRING', enum: ['text', 'handwriting', 'equation', 'problem', 'solution', 'table', 'diagram', 'chart', 'photo', 'image', 'figure', 'graph', 'plot', 'drawing', 'other'], description: 'Semantic item type. Handwritten text belongs to handwriting; a hand-drawn chart or sketch belongs to diagram/chart.' },
         user_requested_target: { type: 'BOOLEAN', description: 'True when responding to a specific learner request to explain/focus a named or non-next item; this allows jumping to it.' }
       },
-      required: ['page', 'box', 'label', 'kind', 'user_requested_target']
+      required: ['source', 'page', 'box', 'label', 'kind', 'user_requested_target']
     }
   };
+  /* write_to_board + navigate_pdf_page (ports of the Windows tool schemas) */
+  const BOARD_TOOL = {
+    name: 'write_to_board',
+    description: 'Write to the teaching board, an editable Markdown workspace the learner sees beside the lesson. Use mode=append to add a concise note/example/equation/table (never repeat content already on the board), mode=replace to edit the whole board, and mode=clear only if the learner explicitly asks to clear it. Use Markdown headings, **bold**, lists, Markdown tables and `inline code`; use readable equation notation such as F = ma, not raw LaTeX delimiters.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        mode: { type: 'STRING', enum: ['append', 'replace', 'clear'], description: 'append for a new section, replace to edit the whole board, clear to erase it when requested.' },
+        title: { type: 'STRING', description: 'Short heading for the board section or board title.' },
+        content: { type: 'STRING', description: 'Markdown content: explanations, equations, examples, lists, or tables. Empty only when mode=clear.' }
+      },
+      required: ['mode', 'title', 'content']
+    }
+  };
+  const FINISH_TOOL = {
+    name: 'finish_page_lesson',
+    description: 'Call only after all page content has been taught AND the learner has explicitly answered yes to a separate whole-page comprehension check. Never call this merely because a segment or question answer is complete.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { summary: { type: 'STRING', description: 'Short final recap of the completed page.' } },
+      required: ['summary']
+    }
+  };
+  const RESUME_TOOL = {
+    name: 'resume_page_lesson',
+    description: 'After answering an interruption, call this only when the question is related to the ongoing lesson and it is appropriate to resume. Do not call it for unrelated standalone questions or when the learner asks only for an answer. This does not mark the page complete.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { reason: { type: 'STRING', description: 'Brief reason for resuming the lesson.' } },
+      required: ['reason']
+    }
+  };
+
+  const NAV_TOOL = {
+    name: 'navigate_pdf_page',
+    description: 'Navigate the actual PDF viewer when the learner explicitly asks to go to another page, the next/previous page, the first/last page, or a specific page number. Do not merely say you will navigate; call this tool.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        target: { type: 'STRING', enum: ['next', 'previous', 'first', 'last', 'number'], description: 'Navigation target requested by the learner.' },
+        page_number: { type: 'INTEGER', description: 'One-based page number, required only when target=number.' }
+      },
+      required: ['target']
+    }
+  };
+
   const VISUAL_KINDS = new Set(['diagram', 'chart', 'photo', 'image', 'figure', 'graph', 'plot', 'drawing', 'table']);
   const SOLUTION_KINDS = new Set(['solution', 'worked_solution']);
 
@@ -52,9 +99,223 @@ const EngoLive = (() => {
     d.style.top = (box[1] * 100) + '%';
     d.style.width = (box[2] * 100) + '%';
     d.style.height = (box[3] * 100) + '%';
+    if ($id('live-focus-visible') && !$id('live-focus-visible').checked) return; // learner hid the rectangle (Windows checkbox)
     wrap.appendChild(d);
     focusEl = d;
     wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  /* ---------- supplementary PDF (Windows: LINKED SUPPLEMENTARY PDF) ---------- */
+  let supp = null;       // {id, name}
+  let suppPdf = null;    // pdfjs doc, loaded lazily at session start
+  async function setSupp(id, name) {
+    supp = id ? { id, name } : null;
+    suppPdf = null;
+    await setSetting('live-supp', supp);
+    $id('live-supp-chip').classList.toggle('hidden', !supp);
+    if (supp) $id('live-supp-name').textContent = supp.name;
+  }
+  async function loadSuppPdf() {
+    if (!supp) return null;
+    if (suppPdf) return suppPdf;
+    const rec = await window.engoIdbGet('docs', supp.id);
+    if (!rec) { await setSupp(null, null); window.engoToast('الملف الإضافي اتمسح من المكتبة'); return null; }
+    suppPdf = await pdfjsLib.getDocument({ data: rec.data.slice(0) }).promise;
+    return suppPdf;
+  }
+  async function suppPageText(p) {
+    const d = await loadSuppPdf(); if (!d) return '';
+    const page = await d.getPage(Math.min(p, d.numPages));
+    const tc = await page.getTextContent();
+    let out = '', lastY = null;
+    for (const it of tc.items) {
+      const y = it.transform ? it.transform[5] : null;
+      if (lastY !== null && y !== null && Math.abs(y - lastY) > 2) out += '\n';
+      out += it.str + ' ';
+      lastY = y;
+    }
+    return out;
+  }
+  async function suppPageImage(p) {
+    const d = await loadSuppPdf(); if (!d) return null;
+    const page = await d.getPage(Math.min(p, d.numPages));
+    const vp = page.getViewport({ scale: 1.3 });
+    const c = document.createElement('canvas');
+    c.width = vp.width; c.height = vp.height;
+    const cx = c.getContext('2d'); cx.direction = 'ltr';
+    await page.render({ canvasContext: cx, viewport: vp }).promise;
+    return c.toDataURL('image/jpeg', 0.8).split(',')[1];
+  }
+  async function focusSupplementary(args) {
+    // mobile mapping of the Windows secondary preview: open the supplementary tab and draw there
+    if (!supp) return;
+    const page = parseInt(args.page, 10) || 1;
+    await window.engoOpenDoc(supp.id);
+    const t0 = Date.now();
+    while (Date.now() - t0 < 4000) {
+      const cur = window.engoCurrentDoc && window.engoCurrentDoc();
+      if (cur && cur.id === supp.id && window.engoPageWrap(page)) break;
+      await new Promise(r => setTimeout(r, 120));
+    }
+    if (window.engoScrollToPage) window.engoScrollToPage(page);
+    await new Promise(r => setTimeout(r, 500));
+    drawFocus(Object.assign({}, args, { page }));
+  }
+
+  /* ---------- teaching board (Windows: write_to_board + board save/export) ---------- */
+  let boardMd = '', boardPage = 1;
+  function escH(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function renderMd(t) {
+    return escH(t)
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/^#{1,4} (.*)$/gm, '<b>$1</b>')
+      .replace(/^- (.*)$/gm, '\u2022 $1')
+      .replace(/\n/g, '<br>');
+  }
+  function renderBoard() {
+    const el = $id('live-board');
+    if (!boardMd.trim()) { el.textContent = 'المدرّس هيكتب القوانين والتعريفات والأمثلة المحلولة هنا لما تكون مفيدة.'; return; }
+    el.innerHTML = renderMd(boardMd);
+    el.scrollTop = el.scrollHeight;
+  }
+  function boardKey(docId, page) { return docId + ':' + page; }
+  async function saveBoard(showMsg) {
+    const doc = window.engoCurrentDoc && window.engoCurrentDoc();
+    if (!doc) return;
+    await window.engoIdbPut('boards', { key: boardKey(doc.id, boardPage), page: boardPage, content: boardMd, updated: Date.now() });
+    if (showMsg) window.engoToast('اتحفظت اللوحة للصفحة ' + boardPage);
+  }
+  async function loadBoard(docId, page) {
+    const r = await window.engoIdbGet('boards', boardKey(docId, page));
+    boardMd = (r && r.content) || '';
+    boardPage = page;
+    renderBoard();
+  }
+  function applyBoardAction(args) {
+    const mode = String(args.mode || 'append');
+    const title = String(args.title || '').trim();
+    const content = String(args.content || '').trim();
+    if (mode === 'clear') { boardMd = ''; }
+    else if (mode === 'replace') { boardMd = (title ? '## ' + title + '\n' : '') + content; }
+    else { // append
+      const sec = (title ? '## ' + title + '\n' : '') + content;
+      boardMd = boardMd.trim() ? boardMd.replace(/\s+$/, '') + '\n\n' + sec : sec;
+    }
+    renderBoard();
+    saveBoard(false); // auto-save per page is on (same as Windows)
+  }
+  async function exportBoardsMd() {
+    const doc = window.engoCurrentDoc && window.engoCurrentDoc();
+    if (!doc) { window.engoToast('افتح ملف الأول'); return; }
+    const all = (await window.engoIdbAll('boards')) || [];
+    const rows = all.filter(r => r.key.startsWith(doc.id + ':') && r.content && r.content.trim())
+      .sort((x, y) => (x.page || 0) - (y.page || 0));
+    if (!rows.length) { window.engoToast('مفيش لوحات محفوظة للملف ده لسه'); return; }
+    const md = '# ' + (doc.name || 'PDF') + ' — لوحات الشرح\n\n' +
+      rows.map(r => '\n\n---\n\n# صفحة ' + r.page + '\n\n' + r.content).join('');
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (doc.name || 'engo').replace(/\.pdf$/i, '') + '-boards.md';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    window.engoToast('اتصدّر ' + rows.length + ' لوحة في ملف MD');
+  }
+
+  /* ---------- manual region select (Windows: manual_select_btn + set_manual_target) ---------- */
+  let manualTarget = null, manualSelecting = false;
+  function clearManual() { manualTarget = null; }
+  function currentPageNum() {
+    return parseInt(($id('page-indicator').textContent || '1').split('/')[0], 10) || 1;
+  }
+  function setManualSelectMode(on) {
+    manualSelecting = !!on;
+    const b = $id('live-manual-select');
+    if (b) b.classList.toggle('active', manualSelecting);
+    if (manualSelecting) {
+      // minimize the sheet so the page can be dragged on (Windows selects inside its own window)
+      $id('live-sheet').classList.add('hidden');
+      setStatus('اسحب مستطيل حوالين الجزء اللي عايز تسأل عنه…');
+      window.engoToast('اسحب مستطيل حوالين الجزء اللي عايز تسأل عنه…');
+    }
+  }
+  function beginManualDrag() {
+    const page = currentPageNum();
+    const wrap = window.engoPageWrap && window.engoPageWrap(page);
+    if (!wrap) { setManualSelectMode(false); return; }
+    wrap.style.position = wrap.style.position || 'relative';
+    let startX = 0, startY = 0, boxEl = null;
+    const onDown = e => {
+      if (!manualSelecting) return;
+      e.preventDefault();
+      const r = wrap.getBoundingClientRect();
+      startX = Math.max(0, Math.min(r.width, e.clientX - r.left));
+      startY = Math.max(0, Math.min(r.height, e.clientY - r.top));
+      boxEl = document.createElement('div');
+      boxEl.className = 'live-manual-drag';
+      wrap.appendChild(boxEl);
+      const onMove = ev => {
+        const x = Math.max(0, Math.min(r.width, ev.clientX - r.left));
+        const y = Math.max(0, Math.min(r.height, ev.clientY - r.top));
+        boxEl.style.left = Math.min(startX, x) + 'px';
+        boxEl.style.top = Math.min(startY, y) + 'px';
+        boxEl.style.width = Math.abs(x - startX) + 'px';
+        boxEl.style.height = Math.abs(y - startY) + 'px';
+      };
+      const onUp = ev => {
+        wrap.removeEventListener('pointermove', onMove);
+        wrap.removeEventListener('pointerup', onUp);
+        wrap.removeEventListener('pointercancel', onUp);
+        const r2 = wrap.getBoundingClientRect();
+        const x = Math.max(0, Math.min(r2.width, (ev.clientX || startX) - r2.left));
+        const y = Math.max(0, Math.min(r2.height, (ev.clientY || startY) - r2.top));
+        const w = Math.abs(x - startX), hgt = Math.abs(y - startY);
+        if (boxEl) { boxEl.remove(); boxEl = null; }
+        if (w > 12 && hgt > 12) {
+          const box = [Math.min(startX, x) / r2.width, Math.min(startY, y) / r2.height, w / r2.width, hgt / r2.height];
+          registerManualRegion(page, box, wrap);
+        }
+      };
+      wrap.addEventListener('pointermove', onMove);
+      wrap.addEventListener('pointerup', onUp);
+      wrap.addEventListener('pointercancel', onUp);
+    };
+    wrap.addEventListener('pointerdown', onDown, { once: true });
+  }
+  function registerManualRegion(page, box, wrap) {
+    setManualSelectMode(false);
+    manualTarget = { page, box };
+    drawFocus({ page, box, label: 'Manually selected area', kind: 'manual' });
+    // crop the region and hand it to the running session (Windows: set_manual_target)
+    let crop = null;
+    const canvas = wrap.querySelector('canvas');
+    if (canvas && canvas.width) {
+      const t = document.createElement('canvas');
+      const sx = Math.round(box[0] * canvas.width), sy = Math.round(box[1] * canvas.height);
+      const sw = Math.max(1, Math.round(box[2] * canvas.width)), sh = Math.max(1, Math.round(box[3] * canvas.height));
+      const scale = Math.min(1, 1024 / sw);
+      t.width = Math.round(sw * scale); t.height = Math.round(sh * scale);
+      t.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, t.width, t.height);
+      crop = t.toDataURL('image/jpeg', 0.85).split(',')[1];
+    }
+    if (active && ws && ws.readyState === 1) {
+      if (crop) ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'image/jpeg', data: crop }] } }));
+      const note = 'The learner manually selected a region on page ' + page + ' (box ' + box.map(v => v.toFixed(2)).join(', ') +
+        ', normalized [LEFT, TOP, WIDTH, HEIGHT]). Its cropped image is supplied. Treat it as the current question target: focus it with focus_page_region (user_requested_target=true) and wait for the learner\'s question about it.';
+      ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'text/plain', data: b64encode(new TextEncoder().encode(note)) }] } }));
+    }
+    setStatus('اتحجزت المنطقة · اسأل عنها بالصوت أو الكتابة. استخدم "مسح التحديد" لإزالتها.');
+  }
+
+  /* ---------- typed message to the running session (Windows: send_typed_message) ---------- */
+  function sendTyped() {
+    const inp = $id('live-typed');
+    const text = inp.value.trim();
+    if (!text) return;
+    if (!active || !ws || ws.readyState !== 1) { window.engoToast('ابدأ الحصة الأول'); return; }
+    inp.value = '';
+    addLine('me', text);
+    ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'text/plain', data: b64encode(new TextEncoder().encode(text)) }] } }));
   }
 
   /* toolbar switching while a session runs (voice bar <-> editing bar) */
@@ -94,7 +355,7 @@ const EngoLive = (() => {
   const DETAIL_FULL =
     "LESSON DETAIL: DETAILED TEACHING. Behave like an excellent private teacher, not a narrator. Build understanding in a repeatable cycle: (1) identify and accurately read the key statement/term, (2) explain it in simple language, (3) explain WHY it is true or useful and HOW it connects to the previous idea, (4) demonstrate a worked example or practical application, (5) ask one short retrieval question when suitable, then correct/reinforce the learner's answer, and (6) give a memorable cue or analogy. For equations and worked problems, explain every meaningful symbol, assumption, transformation, unit and step; never jump over algebra, and explain the entire chain of steps in one uninterrupted flow. Treat the steps within one problem as a single teaching unit; pause for an understanding check only after the complete problem or a clearly separate labeled sub-question has been fully explained, before moving to the next problem/part/topic. Explain every relevant diagram/chart/table, axes, labels, arrows, relationships and conclusions. Cover all meaningful content top-to-bottom; do not silently skip a definition, note, formula, example, caption or conclusion. Do not mechanically read whole paragraphs verbatim. Never invent illegible content; say exactly what is unclear. At the end, ask one separate whole-page understanding check and WAIT for a clear yes; only then give a concise recap.";
 
-  function systemInstruction(dialect, detail, teacherNotes, pageNum, pageText) {
+  function systemInstruction(dialect, detail, teacherNotes, pageNum, pageText, boardText, suppInfo) {
     return (
       "You are Engo, a real-time voice teacher inside a PDF viewer. The user expects you to teach the WHOLE currently displayed PDF page automatically, from the top to the bottom, not merely one region. " +
       "Introduce yourself as Engo only once when this live conversation first starts. Never introduce yourself again merely because the learner asked a follow-up or resumed the lesson. Keep the same conversation identity until the session is ended and a genuinely new session starts. " +
@@ -109,7 +370,11 @@ const EngoLive = (() => {
       "Do not say formatting symbols aloud. Keep the spoken explanation natural.\n\n" +
       "VISUAL FOCUS: Every box maps to the full current page. First classify the semantic content: printed text and handwritten words/equations are text; a handwritten sketch, plotted chart, diagram, photo or real graphic is visual content. MANDATORY FOCUS SYNCHRONIZATION: before you start explaining every new distinct paragraph, equation, worked-solution step, table, chart, or diagram, call focus_page_region for that exact item; wait for the tool result before speaking about it. When your explanation moves to a different item, move the rectangle first. Never keep the old rectangle displayed while explaining a new item, and never move it repeatedly without matching your spoken explanation. Use a box around the complete meaningful content, not a tiny token or a single handwritten glyph. For handwriting, include the full handwritten line, complete equation, or complete worked-solution step with modest margins. USER-DIRECTED REQUEST: if the learner asks for a specific item, question, solution, graph, diagram, equation, paragraph or named content, locate that exact item immediately even if it is above/behind the current item, call focus_page_region with user_requested_target=true, answer it, then resume the automatic lesson from the next uncovered item.\n\n" +
       (teacherNotes ? "TEACHER PERSONALITY & EXTRA INSTRUCTIONS FROM THE LEARNER (apply these in this session):\n" + teacherNotes + "\n\n" : "") +
-      "CURRENT PAGE: page " + pageNum + " of the open PDF. Its extracted text follows (the page image is also supplied; use both):\n" + (pageText || "[No selectable text on this page; rely on the page image.]")
+      "TEACHING BOARD: The board is a real editable Markdown workspace available to you as a tool, not merely an automatic transcript. At the beginning, call write_to_board with mode=append for a compact outline. After each 1-2 related focus targets, add a concise note/example/equation/table. Before appending, compare against the supplied current board and NEVER repeat the same definition, equation, example, heading or paragraph. When the learner asks you to add an example, explain something ON the board, make a table, fix a mistake, simplify, reorganize, or rewrite the notes, call write_to_board with mode=append or mode=replace as appropriate. Use mode=replace to actually edit the existing board and refer to the current board text below; use mode=clear only if the learner explicitly asks to clear it. Do not claim you changed the board unless you call the tool.\n\n" +
+      "NAVIGATION: If the learner explicitly asks to go to another page (next/previous/first/last/a page number), call navigate_pdf_page.\n\n" +
+"CURRENT PAGE: page " + pageNum + " of the open PDF. Its extracted text follows (the page image is also supplied; use both):\n" + (pageText || "[No selectable text on this page; rely on the page image.]") +
+"\n\nCURRENT BOARD CONTENT (Markdown, may be empty):\n" + (boardText || "[empty]") +
+      (suppInfo ? "\n\nLINKED SUPPLEMENTARY PDF: " + suppInfo.name + ", page " + suppInfo.page + " of " + suppInfo.count + ". This is a SECOND source shown beside the primary page. Use it to find the answer/solution when the primary page contains the question, compare related material, and explain cross-document links. The primary page remains the main lesson path; do not confuse page numbers between files.\nSUPPLEMENTARY PAGE TEXT:\n" + (suppInfo.text || '[No selectable text]') : '')
     );
   }
 
@@ -168,6 +433,8 @@ const EngoLive = (() => {
     $id('live-dialect').value = (await getSetting('live-dialect')) || 'egyptian';
     $id('live-detail').value = (await getSetting('live-detail')) || 'detailed';
     $id('live-teacher').value = (await getSetting('live-teacher')) || '';
+    const savedSupp = await getSetting('live-supp');
+    if (savedSupp && savedSupp.id) await setSupp(savedSupp.id, savedSupp.name);
     $id('live-sheet').classList.remove('hidden');
   }
   function closeSheet() {
@@ -182,7 +449,23 @@ const EngoLive = (() => {
     if (active) { setStatus('في حصة شغالة بالفعل.'); return; }
 
     const p = parseInt(($id('page-indicator').textContent || '1').split('/')[0], 10) || 1;
+    const doc0 = window.engoCurrentDoc && window.engoCurrentDoc();
+    if (doc0) await loadBoard(doc0.id, p); else { boardMd = ''; boardPage = p; renderBoard(); }
     const pageText = (await window.engoPageText(p)).slice(0, 8000);
+    // supplementary PDF context (Windows: LINKED SUPPLEMENTARY PDF)
+    let suppText = '', suppImage = null, suppCount = 0;
+    if (supp && doc0 && supp.id !== doc0.id) {
+      try {
+        const d = await loadSuppPdf();
+        if (d) {
+          suppCount = d.numPages;
+          suppText = (await suppPageText(1)).slice(0, 12000);
+          suppImage = await suppPageImage(1);
+        }
+      } catch (e) { suppText = ''; suppImage = null; }
+    } else if (supp && doc0 && supp.id === doc0.id) {
+      window.engoToast('الملف الإضافي لازم يكون غير الملف الأساسي');
+    }
     let pageImage = null;
     try { pageImage = await window.engoPageImage(p); } catch (e) { /* image optional */ }
 
@@ -223,8 +506,8 @@ const EngoLive = (() => {
           },
           outputAudioTranscription: {},
           inputAudioTranscription: {},
-          systemInstruction: { parts: [{ text: systemInstruction(dialect, detail, teacherNotes, p, pageText) }] },
-          tools: [{ functionDeclarations: [FOCUS_TOOL] }]
+          systemInstruction: { parts: [{ text: systemInstruction(dialect, detail, teacherNotes, p, pageText, boardMd, supp && suppCount ? { name: supp.name, page: 1, count: suppCount, text: suppText } : null) }] },
+          tools: [{ functionDeclarations: [BOARD_TOOL, FOCUS_TOOL, NAV_TOOL, FINISH_TOOL, RESUME_TOOL] }]
         }
       }));
     };
@@ -243,7 +526,13 @@ const EngoLive = (() => {
         if (pageImage) {
           ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'image/jpeg', data: pageImage }] } }));
         }
-        ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'text/plain', data: b64encode(new TextEncoder().encode(START_PROMPT)) }] } }));
+        if (suppImage) {
+          ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'image/jpeg', data: suppImage }] } }));
+        }
+        const startPrompt = suppImage
+          ? 'The first full-size page image is PRIMARY; the next full-size page image is SUPPLEMENTARY. ' + START_PROMPT
+          : START_PROMPT;
+        ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'text/plain', data: b64encode(new TextEncoder().encode(startPrompt)) }] } }));
         setStatus('بيشرح الصفحة كاملة · اضغط مع الاستمرار على المايك واتكلم للمقاطعة بسؤال');
         // minimize: page stays visible, voice toolbar replaces the editing toolbar
         $id('live-sheet').classList.add('hidden');
@@ -254,7 +543,30 @@ const EngoLive = (() => {
       if (msg.toolCall && Array.isArray(msg.toolCall.functionCalls)) {
         const responses = [];
         for (const fc of msg.toolCall.functionCalls) {
-          if (fc.name === 'focus_page_region') drawFocus(fc.args || {});
+          const args = fc.args || {};
+          if (fc.name === 'focus_page_region') {
+            if (String(args.source || 'primary') === 'supplementary') focusSupplementary(args);
+            else drawFocus(args);
+          }
+          else if (fc.name === 'finish_page_lesson') {
+            if (args.summary) addLine('ai', args.summary);
+            setStatus('الصفحة خلصت ✅ · اسأل أو اطلب صفحة تانية');
+          }
+          else if (fc.name === 'resume_page_lesson') {
+            setStatus('بيكمل الشرح من النقطة اللي وقف عندها…');
+          }
+          else if (fc.name === 'write_to_board') applyBoardAction(args);
+          else if (fc.name === 'navigate_pdf_page') {
+            const total = (window.engoPageCount && window.engoPageCount()) || 1;
+            let n = currentPageNum();
+            const t = String(args.target || 'next');
+            if (t === 'next') n = Math.min(total, n + 1);
+            else if (t === 'previous') n = Math.max(1, n - 1);
+            else if (t === 'first') n = 1;
+            else if (t === 'last') n = total;
+            else if (t === 'number') n = Math.max(1, Math.min(total, parseInt(args.page_number, 10) || n));
+            if (window.engoScrollToPage) window.engoScrollToPage(n);
+          }
           responses.push({ id: fc.id, name: fc.name, response: { result: 'ok' } });
         }
         if (responses.length && ws && ws.readyState === 1) {
@@ -354,6 +666,8 @@ const EngoLive = (() => {
     if (playCtx) { try { playCtx.close(); } catch {} playCtx = null; }
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
     clearFocus();
+    clearManual();
+    setManualSelectMode(false);
     resetToolbars();
     setButtons();
     setStatus(READY_STATUS);
@@ -377,6 +691,31 @@ const EngoLive = (() => {
     };
     wirePtt($id('live-ptt'));
     wirePtt($id('vt-ptt'));
+    $id('live-supp-pick').onclick = () => $id('live-supp-input').click();
+    $id('live-supp-input').addEventListener('change', async e => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        const buf = await f.arrayBuffer();
+        const id = await window.engoAddPdf(f.name, buf);
+        await setSupp(id, f.name);
+        window.engoToast('اتربط "' + f.name + '" كملف إضافي للحصة');
+      } catch (err) { window.engoToast('مشكلة في فتح الملف ده'); }
+    });
+    $id('live-supp-x').onclick = () => setSupp(null, null);
+    $id('live-clear-focus').onclick = () => { clearFocus(); clearManual(); setStatus('اتمسح التحديد.'); };
+    $id('live-manual-select').onclick = () => {
+      const on = !manualSelecting;
+      setManualSelectMode(on);
+      if (on) beginManualDrag();
+    };
+    $id('live-board-save').onclick = () => saveBoard(true);
+    $id('live-board-export').onclick = exportBoardsMd;
+    $id('live-typed-send').onclick = sendTyped;
+    $id('live-typed').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); sendTyped(); }
+    });
     // voice toolbar: end call, switch between voice and editing toolbars, re-open the lesson sheet
     $id('vt-end').onclick = () => stop();
     $id('vt-switch').onclick = showEditToolbar;

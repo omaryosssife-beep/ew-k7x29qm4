@@ -56,6 +56,7 @@
       <svg class="g-logo" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.92l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.27A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.27v-3.1H1.29a12 12 0 0 0 0 10.74l3.98-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44A11.98 11.98 0 0 0 12 0 12 12 0 0 0 1.29 6.63l3.98 3.1C6.22 6.88 8.87 4.77 12 4.77z"/></svg>
       المتابعة بحساب Google
     </button>
+    <button id="btn-gate-guest" class="btn ghost guest-btn">التجربة بدون تسجيل دخول</button>
   </div>
 </div>
 
@@ -156,6 +157,7 @@
 
   <div id="viewer-menu" class="menu hidden">
     <button id="menu-fit" class="menu-item"><i class="ic" data-icon="maximize"></i> ملاءمة الصفحة للشاشة</button>
+    <button id="menu-book" class="menu-item"><i class="ic" data-icon="layout-grid"></i> عرض ككتاب</button>
     <button id="menu-rotate" class="menu-item"><i class="ic" data-icon="rotate-cw"></i> تدوير الصفحة</button>
     <button id="menu-rotate-all" class="menu-item"><i class="ic" data-icon="rotate-cw"></i> تدوير كل الصفحات</button>
     <button id="menu-theme" class="menu-item"><i class="ic" data-icon="contrast"></i> سمة الصفحة</button>
@@ -329,6 +331,11 @@
       <textarea id="chat-input" rows="1" placeholder="اسأل عن المستند..."></textarea>
       <button id="chat-send" class="send-btn"><i class="ic" data-icon="send"></i></button>
     </div>
+    <div class="chat-voice-row">
+      <button id="chat-voice" class="btn ghost sm-btn" title="سجّل سؤالك صوتيًا، الكلام بيتكتب في خانة المحادثة وبعدين ابعته"><i class="ic" data-icon="mic"></i> اسأل بالصوت</button>
+      <button id="chat-read" class="btn ghost sm-btn" title="اقرأ أحدث إجابة من الذكاء الاصطناعي بصوت مسموع"><i class="ic" data-icon="volume"></i> اقرأ آخر إجابة</button>
+      <button id="chat-stop-audio" class="btn ghost sm-btn" title="أوقف قراءة الإجابة صوتيًا"><i class="ic" data-icon="square"></i> إيقاف الصوت</button>
+    </div>
   </div>
 </div>
 
@@ -377,6 +384,29 @@
       <textarea id="live-teacher" rows="3" placeholder="اكتب أسلوب المدرّس والتعليمات الإضافية… مثال: كن صبورًا، استخدم أمثلة مصرية، واشرح الرموز ببطء."></textarea>
       <div class="live-hint">تم الحفظ · يُطبّق في الحصة القادمة</div>
     </details>
+    <div class="live-supp-row">
+      <button id="live-supp-pick" class="btn ghost sm-btn" title="اربط ملف PDF تاني بالحصة (ملف إضافي)">إضافة PDF مساعد</button>
+      <span id="live-supp-chip" class="live-supp-chip hidden"><span id="live-supp-name"></span><button id="live-supp-x" title="إزالة الملف الإضافي">✕</button></span>
+      <input type="file" id="live-supp-input" accept="application/pdf,.pdf" class="hidden">
+    </div>
+    <div class="live-focus-row">
+      <label class="attach-toggle"><input type="checkbox" id="live-focus-visible" checked> إظهار مستطيل التركيز</label>
+      <button id="live-clear-focus" class="btn ghost sm-btn" title="مسح مستطيل التركيز الحالي">مسح التحديد</button>
+      <button id="live-manual-select" class="btn ghost sm-btn" title="فعّلها واسحب مستطيل حوالين نص أو معادلة أو رسمة، وبعدين اسأل عنها بالصوت أو الكتابة">حدد منطقة للسؤال عنها</button>
+    </div>
+    <div class="live-board-sec">
+      <div class="live-sec-title">لوحة الشرح · القوانين والأمثلة</div>
+      <div id="live-board" class="live-board-text">المدرّس هيكتب القوانين والتعريفات والأمثلة المحلولة هنا لما تكون مفيدة.</div>
+      <div class="live-board-actions">
+        <button id="live-board-save" class="btn ghost sm-btn" title="احفظ اللوحة دي جوه Engo مربوطة بالملف والصفحة الحالية">حفظ لهذا الملف</button>
+        <button id="live-board-export" class="btn ghost sm-btn" title="صدّر لوحات الشرح المحفوظة لكل صفحات الملف ده في ملف Markdown واحد">تصدير الكل بصيغة MD</button>
+      </div>
+      <div class="live-hint">الحفظ التلقائي لكل صفحة شغال · أزرار التصدير بتجمع ملاحظات كل الصفحات</div>
+    </div>
+    <div class="live-type-row">
+      <input id="live-typed" type="text" placeholder="اكتب سؤال أو طلب للوحة الشرح…">
+      <button id="live-typed-send" class="send-btn" title="ابعت سؤال مكتوب أو تعليمة للوحة الشرح"><i class="ic" data-icon="send"></i></button>
+    </div>
     <div id="live-transcript" class="live-transcript"></div>
   </div>
 </div>

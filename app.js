@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
 
 /* ---------------- IndexedDB (race-safe) ---------------- */
 const dbPromise = new Promise((res, rej) => {
-  const r = indexedDB.open('engo-db', 3);
+  const r = indexedDB.open('engo-db', 4);
   r.onupgradeneeded = () => {
     const d = r.result;
     if (!d.objectStoreNames.contains('docs')) d.createObjectStore('docs', { keyPath: 'id' });
@@ -15,6 +15,7 @@ const dbPromise = new Promise((res, rej) => {
     if (!d.objectStoreNames.contains('settings')) d.createObjectStore('settings', { keyPath: 'key' });
     if (!d.objectStoreNames.contains('chats')) d.createObjectStore('chats', { keyPath: 'key' });
     if (!d.objectStoreNames.contains('tags')) d.createObjectStore('tags', { keyPath: 'id' });
+    if (!d.objectStoreNames.contains('boards')) d.createObjectStore('boards', { keyPath: 'key' });
   };
   r.onsuccess = () => res(r.result);
   r.onerror = () => rej(r.error);
@@ -74,6 +75,7 @@ let currentDocId = null, currentDocName = '';
 let pageCount = 0;
 let zoom = 1;
 let fitMode = 'width';               // 'width' | 'page'
+let bookMode = false;                 // Windows 'Book' view: two pages side by side
 let pageRot = {};                    // page -> 0/90/180/270 (view rotation, baked on export)
 let pageFx = { theme: 'normal', warmth: 0, bright: 50 };  // theme: palette name or 'normal'
 const PALETTES = {
@@ -344,7 +346,7 @@ async function fitScale(page, p) {
   if (baseScales[key]) return baseScales[key];
   const v1 = page.getViewport({ scale: 1, rotation: (page.rotate + pageRotation(p)) % 360 });
   const box = $('#pages');
-  const w = box.clientWidth - 20;
+  const w = (box.clientWidth - 20) / (bookMode ? 2 : 1) - (bookMode ? 7 : 0);
   let s;
   if (fitMode === 'page') s = Math.min(w / v1.width, (box.clientHeight - 24) / v1.height);
   else s = w / v1.width;
@@ -1120,6 +1122,17 @@ $('#menu-fit').onclick = () => {
   $('#viewer-menu').classList.add('hidden');
   applyFit();
 };
+function updateBookLabel() {
+  $('#menu-book').innerHTML = '<i class="ic">' + window.engoIcon('layout-grid') + '</i> ' + (bookMode ? 'عرض بالتمرير' : 'عرض ككتاب');
+}
+$('#menu-book').onclick = () => {
+  bookMode = !bookMode;
+  document.body.classList.toggle('book', bookMode);
+  try { localStorage.setItem('engo-book', bookMode ? '1' : '0'); } catch (e) {}
+  updateBookLabel();
+  $('#viewer-menu').classList.add('hidden');
+  applyFit();
+};
 $('#menu-rotate').onclick = () => { $('#viewer-menu').classList.add('hidden'); rotatePage(currentPageNum(), false); };
 $('#menu-rotate-all').onclick = () => { $('#viewer-menu').classList.add('hidden'); rotatePage(currentPageNum(), true); };
 $('#menu-theme').onclick = () => {
@@ -1565,6 +1578,11 @@ window.engoPageImage = async p => {
   const lockScroll = () => document.body.classList.toggle('no-scroll', !!document.querySelector('.sheet:not(.hidden)'));
   new MutationObserver(lockScroll).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
 
+  try {
+    bookMode = localStorage.getItem('engo-book') === '1';
+    document.body.classList.toggle('book', bookMode);
+    updateBookLabel();
+  } catch (e) {}
   if ('serviceWorker' in navigator) {
     // a newer SW taking control means a fresh version: reload once so HTML/JS never mix versions
     const hadController = !!navigator.serviceWorker.controller;

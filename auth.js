@@ -94,6 +94,7 @@ const EngoAuth = (() => {
   async function signOut() {
     const s = loadSession();
     clearSession();
+    try { localStorage.removeItem('engo-guest'); } catch (e) {}   // signing out returns to the gate
     setUser(null);
     closeSheet();
     if (s && s.access_token) {
@@ -139,10 +140,11 @@ const EngoAuth = (() => {
       if (p) img.src = p;
     }
   }
+  const isGuest = () => { try { return localStorage.getItem('engo-guest') === '1'; } catch (e) { return false; } };
   function setUser(u) {
     user = u;
     const gate = $('auth-gate');
-    if (gate) gate.classList.toggle('hidden', !!u);   // the app only opens when signed in
+    if (gate) gate.classList.toggle('hidden', !!u || isGuest());   // the app opens when signed in OR in guest mode
     renderBtn();
     renderSheet();
   }
@@ -155,6 +157,11 @@ const EngoAuth = (() => {
     $('account-sheet').addEventListener('click', e => { if (e.target.id === 'account-sheet') closeSheet(); });
     $('btn-google-signin').onclick = signIn;
     $('btn-gate-google').onclick = signIn;
+    $('btn-gate-guest').onclick = () => {
+      try { localStorage.setItem('engo-guest', '1'); } catch (e) {}
+      setUser(null);
+      toast('بتجرب من غير حساب · ملفاتك وتعديلاتك بتتحفظ على الجهاز بس');
+    };
     $('btn-signout').onclick = signOut;
   }
 
@@ -164,6 +171,7 @@ const EngoAuth = (() => {
     // waiting for the network (the gate stays up otherwise)
     const s0 = loadSession();
     if (s0 && s0.user && s0.expires_at && Date.now() / 1000 < s0.expires_at - 60) setUser(s0.user);
+    else if (isGuest()) setUser(null);   // guest mode: skip the gate instantly
     try {
       if (await handleRedirect()) return;   // just came back from Google
     } catch (e) {

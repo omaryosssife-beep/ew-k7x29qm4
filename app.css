@@ -682,3 +682,39 @@ img { -webkit-user-drag: none; user-drag: none; }
 .settings-body input:focus { border-color: var(--accent); outline: none; }
 .settings-body .hint { margin: 4px 2px 2px; }
 .provider-select.wide { width: 100%; padding: 12px 14px; font-size: 14.5px; font-weight: 700; border-radius: 14px; }
+
+/* chat voice tools (Windows AIChatPanel voice row: ask-by-voice / read-latest / stop-audio) */
+.chat-voice-row { display: flex; gap: 6px; margin-top: 6px; }
+.chat-voice-row .btn { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; font-size: 12px; padding: 6px 4px; }
+.chat-voice-row #chat-stop-audio { flex: 0 0 auto; }
+.chat-voice-row #chat-voice.recording { color: #ff5252; border-color: #ff5252; }
+.chat-voice-row #chat-voice.transcribing { opacity: .6; }
+
+/* live sheet: focus controls, teaching board, typed input (Windows LiveTutorDialog) */
+#live-sheet .sheet-card { overflow-y: auto; }
+.live-focus-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.live-focus-row .attach-toggle { flex: 1 1 auto; }
+.live-focus-row .btn { font-size: 12px; white-space: nowrap; padding: 6px 8px; }
+.live-focus-row #live-manual-select.active { border-color: #be78ff; color: #be78ff; }
+.live-sec-title { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .4px; margin: 12px 0 6px; }
+.live-board-text { max-height: 180px; overflow-y: auto; background: var(--bg); border: 1px solid var(--stroke);
+  border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.7; color: var(--text); direction: ltr; text-align: left; }
+.live-board-actions { display: flex; gap: 6px; margin-top: 6px; }
+.live-board-actions .btn { flex: 1 1 0; font-size: 12px; white-space: nowrap; }
+.live-type-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+.live-type-row input { flex: 1; background: var(--bg); border: 1px solid var(--stroke); border-radius: 12px;
+  padding: 10px 12px; color: var(--text); font: inherit; font-size: 14px; }
+.live-manual-drag { position: absolute; border: 2px dashed rgba(190,120,255,.94); background: rgba(175,80,255,.16);
+  border-radius: 5px; z-index: 30; pointer-events: none; }
+
+.live-supp-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.live-supp-row .btn { font-size: 12px; white-space: nowrap; }
+.live-supp-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft);
+  border: 1px solid var(--accent-2); border-radius: 999px; padding: 4px 10px; font-size: 12px; max-width: 60%; }
+.live-supp-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-supp-chip button { background: none; border: none; color: var(--muted); font-size: 12px; padding: 0 2px; }
+
+/* book view (Windows: Book - two pages side by side) */
+body.book #pages { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: flex-start; }
+
+.guest-btn { width: 100%; margin-top: 10px; }
